@@ -1,0 +1,125 @@
+// 영어발전소 공개 화면 — 로그인 없이 여는 두 가지
+//  #q            상담 신청 (홈페이지 · 설명회 QR) → crm/yb/inbox 에 들어가고 운영 도구 「문의 · 상담」에 뜸
+//  #s/{링크번호}  학생 · 학부모 화면 → 숙제 · 출결 · 점수 · 시험 범위 · 영상(시청 기록) · 등록 정보 · 사진 올리기
+import { openStore } from './store.js';
+
+const B = 'crm/yb';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const md = d => d ? String(d).slice(5, 10).replace('-', '/') : '';
+const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const fv = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2400); }
+const SRC = ['친구/지인소개', '맘카페', '블로그', '인스타그램', '네이버 검색', '설명회', 'PLAN·T 무료판', '전단 · 현수막', '기타'];
+const logo = `<header><img src="logo.svg" alt="영어발전소"><span class="small">인천 서창</span></header>`;
+
+let st;
+(async () => {
+  st = await openStore(null);
+  window.addEventListener('hashchange', route);
+  route();
+})();
+
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (h.startsWith('s/')) return studentPage(h.slice(2));
+  consultPage();
+}
+
+// ---------- 상담 신청 ----------
+function consultPage() {
+  const fromQR = new URLSearchParams(location.search).get('from') === 'qr';
+  $('#pub').innerHTML = logo + `
+  <section class="hero"><h1>영어발전소 상담 신청</h1><p>원장 출신 선생님 넷이 함께 운영하는 영어학원입니다. 주 2회 수업 · 1:1 구두 테스트 · <b>PLAN·T</b> 학습 설계와 입시 상담까지 함께 봅니다.</p></section>
+  <form id="qf" class="card col">
+    <div class="grid g2">
+      <label class="f">학생 이름<input type="text" id="qName" maxlength="20" required></label>
+      <label class="f">학교 · 학년<input type="text" id="qSchool" maxlength="30" placeholder="예: 만월중 2"></label>
+      <label class="f">연락처<input type="tel" id="qPhone" maxlength="20" required placeholder="010-0000-0000"></label>
+      <label class="f">신청하는 분<select id="qWho"><option>어머니</option><option>아버지</option><option>학생</option><option>기타</option></select></label>
+      <label class="f">어떻게 알게 되셨나요<select id="qSrc"><option value=""></option>${SRC.map(x => `<option ${fromQR && x === '설명회' ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      <label class="f">편한 상담 날짜 · 시간<input type="text" id="qWant" maxlength="40" placeholder="예: 평일 저녁 6시 이후"></label>
+    </div>
+    <label class="f">궁금한 점<textarea id="qNote" maxlength="800" placeholder="현재 성적 · 다니던 학원 · 원하는 방향 등 편하게 적어 주세요"></textarea></label>
+    <label class="ck"><input type="checkbox" id="qAgree" required>상담 연락을 위해 이름 · 학교 · 연락처를 받는 데 동의합니다 (상담 뒤 등록하지 않으면 6개월 안에 지움)</label>
+    <button class="btn dark" type="submit" style="min-height:46px">상담 신청하기</button>
+  </form>`;
+  $('#qf').addEventListener('submit', async e => {
+    e.preventDefault();
+    const phone = fv('qPhone').replace(/[^\d-]/g, '');
+    if (!fv('qName') || phone.replace(/\D/g, '').length < 9) return toast('이름과 연락처를 확인해 주세요');
+    if (!$('#qAgree').checked) return toast('동의에 체크해 주세요');
+    try {
+      await st.set(`${B}/inbox/${rid()}`, { type: 'consult', name: fv('qName'), school: fv('qSchool'), phone, who: fv('qWho'), src: fv('qSrc'), via: fromQR ? '설명회 QR' : '홈페이지', want: fv('qWant'), note: fv('qNote'), agree: true, d: today(), at: Date.now() });
+      $('#qf').outerHTML = `<div class="ok">신청이 접수됐어요. 곧 연락드릴게요.</div>`;
+    } catch (err) { console.error(err); toast('보내지 못했어요 · 잠시 뒤 다시 눌러 주세요'); }
+  });
+}
+
+// ---------- 학생 · 학부모 화면 ----------
+async function studentPage(tok) {
+  if (!/^[a-z0-9]{16,40}$/.test(tok)) return gone();
+  let s = null;
+  try { s = await st.getDoc(`${B}/share/${tok}`); } catch (e) { s = null; }
+  if (!s) return gone();
+  const P = `${B}/share/${tok}/in`;
+  const vids = (s.contents || []).filter(c => ytId(c.url));
+  const links = (s.contents || []).filter(c => !ytId(c.url));
+  $('#pub').innerHTML = logo + `
+  <section class="hero"><h1>${esc(s.name)} 학생</h1><p>${esc(s.school || '')} ${esc(s.grade || '')} · ${esc(s.teacher || '')} 선생님 · ${esc((s.days || []).join('·'))} 수업</p><p class="small" style="color:#AEB3BB">${md(s.updated)} 기준</p></section>
+  <section class="card col"><h2>숙제</h2>${(s.hw || []).length ? `<div class="list">${s.hw.map(h => `<div style="display:block"><b>${md(h.d)}</b><p style="white-space:pre-wrap;margin-top:4px">${esc(h.t)}</p></div>`).join('')}</div>` : '<p class="empty">올라온 숙제가 없어요</p>'}</section>
+  ${(s.exams || []).length ? `<section class="card col"><h2>다가오는 시험</h2><div class="list">${s.exams.map(x => `<div style="display:block"><b>${esc(x.title)} ${x.d ? md(x.d) : ''}</b><p class="small" style="white-space:pre-wrap">${esc(x.range || '')}</p></div>`).join('')}</div></section>` : ''}
+  <section class="card col"><h2>최근 출결 · 점수</h2>
+    ${(s.att || []).length ? `<div class="pills">${s.att.map(([d, v]) => `<span class="pill ${v === '결석' ? 'p-red' : v === '지각' ? 'p-amb' : ''}">${md(d)} ${esc(v)}</span>`).join('')}</div>` : '<p class="small">출결 기록이 아직 없어요</p>'}
+    ${(s.words || []).length ? `<div class="list">${s.words.map(w => `<div><span>${md(w.d)} 단어 ${esc(w.title || '')}</span><b>${esc(w.score)} / ${esc(w.total)}</b></div>`).join('')}</div>` : ''}
+    ${(s.oral || []).length ? `<div class="list">${s.oral.map(w => `<div><span>${md(w.d)} 구두 테스트 <span class="small">${esc(w.memo || '')}</span></span><b>${esc(w.score)} / 5</b></div>`).join('')}</div>` : ''}
+  </section>
+  ${vids.length ? `<section class="card col"><h2>강의 영상</h2><p class="small">끝까지 보면 선생님께 시청 기록이 전달돼요</p>${vids.map((c, i) => `<div class="col" style="gap:6px"><b>${esc(c.title)}</b><div class="vid"><div id="yt${i}"></div></div></div>`).join('')}</section>` : ''}
+  ${links.length ? `<section class="card col"><h2>자료</h2><div class="list">${links.map(c => `<div><span>${esc(c.title)} <span class="small">${esc(c.kind || '')}</span></span><a class="btn sm" href="${esc(c.url)}" target="_blank" rel="noopener">열기</a></div>`).join('')}</div></section>` : ''}
+  <section class="card col"><h2>사진 올리기</h2><p class="small">시험지 · 숙제 · 페이퍼 테스트를 찍어 올리면 선생님 화면에 쌓여요</p>
+    <div class="row"><select id="pKind"><option>시험지</option><option>숙제</option><option>페이퍼 테스트</option><option>기타</option></select><input type="file" id="pFile" accept="image/*" capture="environment"></div><div id="pMsg" class="small"></div></section>
+  <form id="rf" class="card col"><h2>학생 정보 <span class="small">처음 한 번 · 바뀌면 다시</span></h2><div class="grid g2">
+    <label class="f">전에 다닌 학원<input type="text" id="rPrev" maxlength="60"></label><label class="f">다닌 기간<input type="text" id="rPrevLen" maxlength="30" placeholder="예: 1년 6개월"></label>
+    <label class="f">지난 시험 영어 점수<input type="text" id="rEng" maxlength="60" placeholder="예: 1학기 기말 87점"></label><label class="f">다른 과목 점수 (적고 싶은 것만)<input type="text" id="rOther" maxlength="120" placeholder="예: 수학 78 · 국어 90"></label>
+    <label class="f">쓰던 영어 교재<input type="text" id="rBooks" maxlength="120" placeholder="예: 천일문 · 능률 VOCA"></label><label class="f">목표 (학교 · 대학 · 점수)<input type="text" id="rGoal" maxlength="80"></label>
+    <label class="f">MBTI (알면)<input type="text" id="rMbti" maxlength="4"></label><label class="f">작성한 사람<select id="rWho"><option>학생</option><option>어머니</option><option>아버지</option></select></label></div>
+    <label class="f">선생님께 하고 싶은 말<textarea id="rNote" maxlength="600"></textarea></label>
+    <label class="ck"><input type="checkbox" id="rAgree" required>수업 · 상담에 쓰기 위해 위 정보를 학원에 주는 데 동의합니다 (만 14세 미만은 보호자가 체크)</label>
+    <button class="btn dark" type="submit">보내기</button></form>`;
+  $('#rf').addEventListener('submit', async e => {
+    e.preventDefault(); if (!$('#rAgree').checked) return toast('동의에 체크해 주세요');
+    try { await st.set(`${P}/${rid()}`, { type: 'profile', prev: fv('rPrev'), prevLen: fv('rPrevLen'), eng: fv('rEng'), other: fv('rOther'), books: fv('rBooks'), goal: fv('rGoal'), mbti: fv('rMbti').toUpperCase(), who: fv('rWho'), note: fv('rNote'), agree: true, at: Date.now() }); toast('보냈어요 · 고마워요'); $('#rf').reset(); }
+    catch (err) { console.error(err); toast('보내지 못했어요 · 다시 눌러 주세요'); }
+  });
+  $('#pFile').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return; $('#pMsg').textContent = '줄이는 중…';
+    try { const img = await shrink(f); await st.set(`${P}/${rid()}`, { type: 'photo', kind: fv('pKind'), img, d: today(), at: Date.now() }); $('#pMsg').textContent = '올렸어요 · 더 올려도 돼요'; e.target.value = ''; }
+    catch (err) { console.error(err); $('#pMsg').textContent = '올리지 못했어요 · 사진이 너무 크면 다시 찍어 주세요'; }
+  });
+  if (vids.length) loadYT(() => vids.forEach((c, i) => track(`yt${i}`, c, P)));
+}
+function gone() { $('#pub').innerHTML = logo + '<div class="card empty">링크가 없거나 바뀌었어요 · 선생님께 새 링크를 받아 주세요</div>'; }
+
+// 사진 — 긴 변 1280px · JPEG 품질 0.6으로 줄여 문서 한 칸(1MB 아래)에 담음
+function shrink(f) {
+  return new Promise((ok, no) => {
+    const r = new FileReader(); r.onerror = no;
+    r.onload = () => { const im = new Image(); im.onerror = no; im.onload = () => {
+      let q = 0.6, k = Math.min(1, 1280 / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      let u = c.toDataURL('image/jpeg', q); while (u.length > 800000 && q > 0.25) { q -= 0.1; u = c.toDataURL('image/jpeg', q); }
+      u.length > 850000 ? no(new Error('too big')) : ok(u); }; im.src = r.result; };
+    r.readAsDataURL(f);
+  });
+}
+
+// 영상 — 유튜브 재생 기록(본 초 · 배속 · 건너뛴 횟수)을 멈추거나 끝날 때 남김
+function ytId(u) { const m = String(u || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([\w-]{11})/); return m ? m[1] : null; }
+function loadYT(cb) { if (window.YT && window.YT.Player) return cb(); window.onYouTubeIframeAPIReady = cb; const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s); }
+function track(el, c, P) {
+  let sec = 0, last = null, maxRate = 1, skips = 0, timer = null, sent = 0;
+  const p = new YT.Player(el, { videoId: ytId(c.url), playerVars: { rel: 0, modestbranding: 1, playsinline: 1 }, events: { onStateChange: ev => {
+    if (ev.data === YT.PlayerState.PLAYING) { last = p.getCurrentTime(); clearInterval(timer); timer = setInterval(() => { const t = p.getCurrentTime(), r = p.getPlaybackRate(); maxRate = Math.max(maxRate, r); if (t - last > 3 * r + 2) skips++; else if (t > last) sec += t - last; last = t; }, 1000); }
+    else { clearInterval(timer); if ((ev.data === YT.PlayerState.PAUSED || ev.data === YT.PlayerState.ENDED) && sec - sent >= 5) { sent = sec; st.set(`${P}/${rid()}`, { type: 'watch', cid: c.id || '', title: c.title || '', sec: Math.round(sec), dur: Math.round(p.getDuration() || 0), maxRate, skips, ended: ev.data === YT.PlayerState.ENDED, at: Date.now() }).catch(() => { }); } }
+  } } });
+}
