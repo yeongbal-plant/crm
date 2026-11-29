@@ -174,3 +174,4 @@ body.kioskmode #side{display:none}body.kioskmode #shell{grid-template-columns:mi
 .gbar b{text-align:right}
 .mini{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line2);font-size:13.5px}.mini:first-child{border-top:0}
 @media(max-width:1100px){.dash{grid-template-columns:minmax(0,1fr)}}
+table td:first-child,table th:first-child{white-space:nowrap}

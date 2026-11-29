@@ -23,6 +23,7 @@ const dshort = d => d ? (d.slice(0, 4) === today().slice(0, 4) ? d.slice(5).repl
 const ago = d => d ? Math.round((Date.parse(today()) - Date.parse(d)) / 864e5) : null;
 
 const ICO = {
+  dash: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
   today: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   students: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/>',
   att: '<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="m8 12 3 3 5-6"/>',
@@ -76,7 +77,7 @@ function draw() {
 function nav() {
   const L = live(), unpaid = unpaidRows().length, newInq = Object.values(S.inq).filter(q => q.st === '새 문의').length;
   const g = [
-    [null, [['today', '오늘']]],
+    [null, [['today', '오늘'], ['dash', '대시보드']]],
     ['학생', [['students', '학생'], ['att', '출결'], ['journal', '수업일지 · 숙제'], ['lms', '단어 · 진도'], ['cms', '자료실']]],
     ['상담 · 등록', [['inq', '문의 · 상담', newInq], ['exit', '퇴원']]],
     ['운영', [['admin', '행정', adminTasks().filter(t => t.urgent).reduce((a, t) => a + t.items.length, 0)], ['pay', '수강료 · 결제', unpaid], ['winter', '윈터스쿨']]],
@@ -239,6 +240,61 @@ function dashboard() {
   </div></section>`;
 }
 
+// ---------- 대시보드 (막대 그래프 · SVG) ----------
+function bars(data, o = {}) {
+  // data: [{l: 아래 글, v: 값, t: 막대 위 글, hl: 강조}] · 한 색(잉크) + 강조 노랑
+  const W = 640, H = o.h || 200, pad = 26, bw = Math.min(56, (W - 20) / Math.max(1, data.length) - 10), max = Math.max(1, ...data.map(d => d.v));
+  const step = (W - 20) / Math.max(1, data.length);
+  return `<svg viewBox="0 0 ${W} ${H + pad + 18}" width="100%" role="img" aria-label="${esc(o.label || '')}" style="display:block;max-height:${H + 60}px">
+    <line x1="0" x2="${W}" y1="${H + 2}" y2="${H + 2}" stroke="var(--line)" />
+    ${data.map((d, i) => { const h = Math.max(d.v ? 3 : 0, Math.round(d.v / max * (H - 24))), x = 10 + i * step + (step - bw) / 2, y = H + 2 - h;
+      return `<g><title>${esc(d.l)} · ${esc(d.t ?? d.v)}</title><rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="4" fill="${d.hl ? 'var(--hl)' : 'var(--navy)'}"/>
+      <text x="${x + bw / 2}" y="${y - 6}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">${esc(d.t ?? d.v)}</text>
+      <text x="${x + bw / 2}" y="${H + 20}" text-anchor="middle" font-size="12.5" fill="var(--mute)">${esc(d.l)}</text></g>`; }).join('')}
+  </svg>`;
+}
+function hbars(obj, total) {
+  const e = Object.entries(obj).sort((a, b) => b[1] - a[1]), max = Math.max(1, ...e.map(x => x[1]));
+  return e.length ? `<div class="col" style="gap:8px">${e.map(([k, n]) => `<div style="display:grid;grid-template-columns:150px minmax(0,1fr) 64px;gap:10px;align-items:center"><span class="small" style="color:var(--sub)">${esc(k)}</span><div class="bar" style="height:12px"><i style="width:${Math.round(n / max * 100)}%"></i></div><b style="text-align:right">${n}<span class="small"> ${total ? Math.round(n / total * 100) + '%' : ''}</span></b></div>`).join('')}</div>` : '<p class="empty">자료가 없어요</p>';
+}
+VIEWS.dash = () => {
+  const months = Object.keys(S.bills).sort(), cur = ym(today());
+  const cnt = months.map(m => ({ m, n: Object.keys(billRows(m)).length, amt: Object.values(billRows(m)).reduce((a, x) => a + (x.total || 0), 0) }));
+  const peak = cnt.reduce((a, x) => (x.n > (a ? a.n : -1) ? x : a), null);
+  const all = Object.values(S.students), inq = Object.values(S.inq);
+  const mset = [...new Set([...months, ...inq.map(q => (q.d || '').slice(0, 7)).filter(Boolean)])].sort().filter(m => m <= nextYm(cur)).slice(-8);
+  const joinedBy = m => all.filter(s => (s.joined || '').startsWith(m)).length, leftBy = m => all.filter(s => s.status === '퇴원' && s.exit && (s.exit.d || '').startsWith(m)).length;
+  const inqBy = m => inq.filter(q => (q.d || '').startsWith(m)).length;
+  const exitCat = {}; all.filter(s => s.status === '퇴원').forEach(s => { const c = (s.exit && s.exit.category) || '기타'; exitCat[c] = (exitCat[c] || 0) + 1; });
+  const src = {}; inq.forEach(q => (q.src || '기타').split(',').forEach(x => { x = x.trim() || '기타'; src[x] = (src[x] || 0) + 1; }));
+  const reg = inq.filter(q => q.st === '등록').length, consulted = inq.filter(q => q.consulted === 'O' || ['등록', '미등록', '고민중'].includes(q.st)).length;
+  const L = live(), stay = all.filter(s => s.status === '퇴원' && s.exit && s.exit.stay).map(s => s.exit.stay);
+  const curRow = cnt.find(x => x.m === cur) || cnt[cnt.length - 1] || { n: 0, amt: 0 };
+  return head('대시보드', `${months.length ? ymLabel(months[0]) + ' ~ ' + ymLabel(months[months.length - 1]) : ''} · 수강료 표 · 상담 · 퇴원 기록에서 자동 계산`) + `
+  <div class="kpis">
+    <span class="kpi"><span class="k">재원생 (지금)</span><span class="v"><span class="hl">${L.length}</span><small>명</small></span><span class="s">초 ${L.filter(s => /^초/.test(gradeKey(s))).length} · 중 ${L.filter(s => /^중/.test(gradeKey(s))).length} · 고 ${L.filter(s => /^고/.test(gradeKey(s))).length}</span></span>
+    <span class="kpi"><span class="k">올해 최고</span><span class="v">${peak ? peak.n : 0}<small>명</small></span><span class="s">${peak ? ymLabel(peak.m) + ' 청구 기준' : '-'}</span></span>
+    <span class="kpi"><span class="k">${ymLabel(cur)} 신규 · 퇴원</span><span class="v">${joinedBy(cur)}<small>· ${leftBy(cur)}</small></span><span class="s">등록일 · 퇴원일 기준</span></span>
+    <span class="kpi"><span class="k">상담 → 등록</span><span class="v">${inq.length ? Math.round(reg / inq.length * 100) : 0}<small>%</small></span><span class="s">문의 ${inq.length} · 상담 ${consulted} · 등록 ${reg}</span></span>
+    <span class="kpi"><span class="k">${ymLabel(curRow.m || cur)} 수강료</span><span class="v" style="font-size:19px">${won(curRow.amt / 10000)}<small>만원</small></span><span class="s">${curRow.n}명 청구</span></span>
+  </div>
+  <div class="grid g2">
+    <section class="card col"><div class="row between"><h2>달별 재원생</h2><span class="small">그달 수강료를 청구한 학생 수 · 노랑 = 최고</span></div>${bars(cnt.map(x => ({ l: ymLabel(x.m), v: x.n, hl: peak && x.m === peak.m })), { label: '달별 재원생' })}</section>
+    <section class="card col"><div class="row between"><h2>달별 수강료</h2><span class="small">청구 합계 · 만원</span></div>${bars(cnt.map(x => ({ l: ymLabel(x.m), v: x.amt, t: won(x.amt / 10000), hl: x.m === cur })), { label: '달별 수강료' })}</section>
+    <section class="card col"><div class="row between"><h2>달별 문의 · 등록 · 퇴원</h2><span class="small">상담 시트 · 등록일 · 퇴원일</span></div>
+      <div class="scroll"><table><thead><tr><th>달</th>${mset.map(m => `<th class="r">${ymLabel(m)}</th>`).join('')}</tr></thead><tbody>
+      <tr><td>문의</td>${mset.map(m => `<td class="r num">${inqBy(m) || '-'}</td>`).join('')}</tr>
+      <tr><td>등록</td>${mset.map(m => `<td class="r num">${joinedBy(m) || '-'}</td>`).join('')}</tr>
+      <tr><td>퇴원</td>${mset.map(m => `<td class="r num" style="color:${leftBy(m) ? 'var(--red)' : 'inherit'}">${leftBy(m) || '-'}</td>`).join('')}</tr>
+      <tr><td>재원 (청구)</td>${mset.map(m => { const c = cnt.find(x => x.m === m); return `<td class="r num">${c ? c.n : '-'}</td>`; }).join('')}</tr>
+      </tbody></table></div></section>
+    <section class="card col"><div class="row between"><h2>들어온 경로</h2><span class="small">문의 ${inq.length}건</span></div>${hbars(src, inq.length)}</section>
+    <section class="card col"><div class="row between"><h2>퇴원 사유</h2><span class="small">퇴원 ${all.length - L.length}명${stay.length ? ' · 재원 기간 기록 ' + stay.length + '명' : ''}</span></div>${hbars(exitCat, all.length - L.length)}</section>
+    <section class="card col"><div class="row between"><h2>담당 · 요금 구분</h2><span class="small">지금 재원</span></div>${hbars(Object.fromEntries(teachers().map(t => [t + ' 선생님', L.filter(s => s.teacher === t).length])), L.length)}<div style="height:6px"></div>${hbars(L.reduce((o, s) => (o[s.gcode || '미정'] = (o[s.gcode || '미정'] || 0) + 1, o), {}), L.length)}</section>
+  </div>
+  <p class="note">6 ~ 11월은 시트의 달별 수강료 탭을 그대로 가져온 것이라 납부 여부는 「납부」로 들어가 있어요 · 12월부터는 이 도구에서 납부 표시한 대로</p>`;
+};
+
 VIEWS.today = () => {
   const L = live(), dayName = wd(today()), todays = L.filter(s => (s.days || []).includes(dayName));
   const att = S.att[today()] || {}, checked = todays.filter(s => att.marks && att.marks[s.id]).length;
@@ -381,7 +437,7 @@ VIEWS.pay = () => {
     <td data-l="현금영수증">${x.paid && /계좌|현금/.test(x.method || '') ? (x.receiptAt ? `<span class="pill p-grn">${md(x.receiptAt)}</span>` : `<button class="btn sm" data-receipt="${s.id}|${m}">처리함</button>`) : '<span class="small">-</span>'}</td>
     <td data-l="메모"><input type="text" data-bill="${s.id}|note" value="${esc(x.note || '')}"></td><td><button class="btn sm ghost" data-copy-bill="${s.id}">문구</button></td></tr>`; }).join('')}
   </tbody></table></div></section>
-  <section class="card col"><div class="row between"><h2>달별 수강료</h2><span class="small">청구 · 납부 · 환불</span></div><div class="scroll"><table><thead><tr><th>달</th><th class="r">청구</th><th class="r">납부</th><th class="r">미납</th><th class="r">환불</th></tr></thead><tbody>${Object.keys(S.bills).sort().reverse().map(k => { const v = Object.entries(billRows(k)).filter(([sid]) => S.students[sid]).map(([, x]) => x), t = v.reduce((a, x) => a + (x.total || 0), 0), p = v.filter(x => x.paid).reduce((a, x) => a + (x.total || 0), 0), rf = v.reduce((a, x) => a + (x.refund || 0), 0); return `<tr><td><b>${ymLabel(k)}</b> <span class="small">${k.slice(0, 4)}</span></td><td class="r num">${won(t)}</td><td class="r num">${won(p)}</td><td class="r num" style="color:${t - p ? 'var(--red)' : 'inherit'}">${won(t - p)}</td><td class="r num">${rf ? won(rf) : '-'}</td></tr>`; }).join('')}</tbody></table></div></section>` : `<section class="card col"><p>${ymLabel(m)} 청구가 아직 없어요. 재원생 ${live().length}명의 요일 · 요금 구분으로 횟수와 금액을 계산해 만듭니다.</p><button class="btn dark" data-act="makeBill" style="align-self:flex-start">${ymLabel(m)} 청구 만들기</button></section>`}`;
+  <section class="card col"><div class="row between"><h2>달별 수강료</h2><span class="small">청구 · 납부 · 환불</span></div><div class="scroll"><table><thead><tr><th>달</th><th class="r">청구</th><th class="r">납부</th><th class="r">미납</th><th class="r">환불</th></tr></thead><tbody>${Object.keys(S.bills).sort().reverse().map(k => { const v = Object.values(billRows(k)), t = v.reduce((a, x) => a + (x.total || 0), 0), p = v.filter(x => x.paid).reduce((a, x) => a + (x.total || 0), 0), rf = v.reduce((a, x) => a + (x.refund || 0), 0); return `<tr><td><b>${ymLabel(k)}</b> <span class="small">${k.slice(0, 4)}</span></td><td class="r num">${won(t)}</td><td class="r num">${won(p)}</td><td class="r num" style="color:${t - p ? 'var(--red)' : 'inherit'}">${won(t - p)}</td><td class="r num">${rf ? won(rf) : '-'}</td></tr>`; }).join('')}</tbody></table></div></section>` : `<section class="card col"><p>${ymLabel(m)} 청구가 아직 없어요. 재원생 ${live().length}명의 요일 · 요금 구분으로 횟수와 금액을 계산해 만듭니다.</p><button class="btn dark" data-act="makeBill" style="align-self:flex-start">${ymLabel(m)} 청구 만들기</button></section>`}`;
 };
 
 VIEWS.winter = () => {
