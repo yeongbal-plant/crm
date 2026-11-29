@@ -69,7 +69,7 @@ function draw() {
   nav();
   const v = VIEWS[S.view] ? S.view : 'today';
   const loading = !S.ready.meta || !S.ready.students;
-  $('main').innerHTML = loading ? '<div class="card empty">불러오는 중…</div>' : (!S.meta ? noData() : VIEWS[v]());
+  $('main').innerHTML = loading ? '<div class="card empty">불러오는 중…</div>' : (!S.meta && v !== 'settings' ? noData() : VIEWS[v]());
   if (v === 'kiosk') document.body.classList.add('kioskmode'); else document.body.classList.remove('kioskmode');
 }
 
