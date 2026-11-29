@@ -7,6 +7,10 @@ const WK = ['일', '월', '화', '수', '목', '금', '토'];
 const HW = ['', '완료', '부분', '미완'];
 const ATT = ['출석', '결석', '지각', '보충'];
 const INQ_COLS = ['새 문의', '상담 예정', '레벨테스트', '고민중'];
+const SRC_BASE = ['지인 소개', '맘카페', '네이버 블로그', '인스타그램', '네이버 검색', '설명회', 'PLAN·T 무료판', '전단 · 현수막', '기타'];
+const VIA = ['', '전화', '문자 · 카톡', '네이버 플레이스', '방문', '설명회 QR', 'PLAN·T 신청'];
+const prevHw = (d, t) => { const e = Object.entries(S.journal).filter(([k, j]) => k < d && j.hw && j.hw[t]).sort((a, b) => b[0].localeCompare(a[0]))[0]; return e ? e[1].hw[t] : ''; };
+const hwMsg = (d, t) => `[영어발전소] ${md(d)}(${wd(d)}) 숙제\n${t}`;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const won = n => (Math.round(n || 0)).toLocaleString('ko-KR');
@@ -341,7 +345,8 @@ VIEWS.student = () => {
   const s = S.students[S.sel]; if (!s) return VIEWS.students();
   const b = billRows(S.month)[s.id], sig = s.status === '재원' ? signals(s) : [];
   const att = recentAtt(s.id), inq = s.inq && S.inq[s.inq], prof = s.profile || {};
-  const jr = Object.entries(S.journal).filter(([, j]) => j.rows && j.rows[s.id] && (j.rows[s.id].hw || j.rows[s.id].prog || j.rows[s.id].memo)).sort((a, b2) => b2[0].localeCompare(a[0])).slice(0, 8);
+  const clsHw = (d, j) => j.hw && j.hw[s.teacher] && (s.days || []).includes(wd(d)) ? j.hw[s.teacher] : '';
+  const jr = Object.entries(S.journal).filter(([d, j]) => { const x = (j.rows || {})[s.id]; return (x && (x.hw || x.prog || x.memo)) || clsHw(d, j); }).sort((a, b2) => b2[0].localeCompare(a[0])).slice(0, 8);
   const ev = [...S.stuEv].sort((a, b2) => (b2.d || '').localeCompare(a.d || '') || (b2.at || 0) - (a.at || 0));
   return `<a class="small" href="#students">← 학생 목록</a>` + head(`${esc(s.name)} <span style="font-size:15px;font-weight:600;color:var(--sub)">${esc(s.school)} ${esc(s.grade)}</span>`,
     `${esc(s.teacher || '담당 없음')} · ${(s.days || []).join('·') || '요일 없음'} · ${esc(s.gcode || '')} ${s.famDisc ? '· 가족 할인' : ''} · 출결번호 ${esc(s.no || '-')}`,
@@ -358,7 +363,7 @@ VIEWS.student = () => {
       <section class="card col"><h2>연락</h2><div class="list"><div><span>보호자</span><span class="row"><b>${esc(s.parentPhone || '-')}</b>${s.parentPhone ? `<button class="btn sm" data-copy="${esc(s.parentPhone)}">복사</button>` : ''}</span></div>${s.src ? `<div><span>들어온 경로</span><b>${esc(s.src)}</b></div>` : ''}${s.joined ? `<div><span>등록일</span><b>${esc(s.joined)}</b></div>` : ''}</div></section>
       <section class="card col"><h2>${ymLabel(S.month)} 수강료</h2>${b ? `<div class="list"><div><span>${b.sessions}회 × ${won(b.base / 8)}${b.disc ? ' − ' + won(b.disc) : ''}</span><b>${won(b.total)}원</b></div><div><span>상태</span>${b.paid ? `<span class="pill p-grn">납부 ${esc(b.method || '')} ${md(b.paidAt)}</span>` : '<span class="pill p-amb">미납</span>'}</div>${b.note ? `<div><span class="small">${esc(b.note)}</span></div>` : ''}</div><button class="btn sm" data-copy-bill="${s.id}" style="align-self:flex-start">수강료 안내 문구 복사</button>` : '<p class="empty">이번 달 청구가 없어요</p>'}</section>
       <section class="card col"><h2>최근 출결 · 30일</h2>${att.length ? `<div class="pills">${att.map(([d, v]) => `<span class="pill ${v === '결석' ? 'p-red' : v === '지각' ? 'p-amb' : v === '보충' ? 'p-info' : ''}">${md(d)} ${v}</span>`).join('')}</div>` : '<p class="empty">체크한 출결이 없어요</p>'}</section>
-      <section class="card col"><h2>최근 수업일지</h2>${jr.length ? `<div class="list">${jr.map(([d, j]) => { const x = j.rows[s.id]; return `<div style="display:block"><div class="row between"><b>${md(d)} (${wd(d)})</b>${x.hw ? `<span class="pill hw-${x.hw}">${x.hw}</span>` : ''}</div>${x.prog ? `<p class="small">진도 · ${esc(x.prog)}</p>` : ''}${x.memo ? `<p class="small">${esc(x.memo)}</p>` : ''}</div>`; }).join('')}</div>` : '<p class="empty">2주 안에 쓴 수업일지가 없어요</p>'}</section>
+      <section class="card col"><h2>최근 수업일지</h2>${jr.length ? `<div class="list">${jr.map(([d, j]) => { const x = (j.rows || {})[s.id] || {}, ch = clsHw(d, j); return `<div style="display:block"><div class="row between"><b>${md(d)} (${wd(d)})</b>${x.hw ? `<span class="pill hw-${x.hw}">${x.hw}</span>` : ''}</div>${ch ? `<p class="small" style="white-space:pre-wrap">숙제 · ${esc(ch)}</p>` : ''}${x.prog ? `<p class="small">진도 · ${esc(x.prog)}</p>` : ''}${x.memo ? `<p class="small">${esc(x.memo)}</p>` : ''}</div>`; }).join('')}</div>` : '<p class="empty">2주 안에 쓴 수업일지가 없어요</p>'}</section>
       <section class="card col"><h2>학생 정보</h2><div class="list">
         <div><span>신택스</span><b>${esc(s.syntax || '-')}${s.progress ? ' · ' + esc(s.progress) : ''}</b></div><div><span>단어</span><b>${esc(s.vocab || '-')}</b></div>
         <div><span>단어 시험</span><b>${testsOf(s.id).slice(0, 4).map(t => `<span style="color:${t.pct < 60 ? 'var(--red)' : 'inherit'}">${md(t.d)} ${t.score}/${t.total}</span>`).join(' · ') || '-'}</b></div>
@@ -386,8 +391,10 @@ VIEWS.journal = () => {
   const d = S.date, dn = wd(d), j = (S.journal[d] && S.journal[d].rows) || {};
   const all = byTeacher(live()), isDay = s => (s.days || []).includes(dn);
   const L = (S.attScope === '전체' ? all : all.filter(s => isDay(s) || j[s.id])).sort((a, b) => (isDay(b) - isDay(a)) || sortName(a, b));
-  return head(`수업일지 · 숙제 · ${md(d)} (${dn})`, `숙제 칸은 완료 → 부분 → 미완 · 진도와 메모는 칸을 벗어나면 저장 · ${dn}요일 수업 학생이 맨 앞`, `<input type="date" id="attDate" value="${d}">`) + `
+  const hwT = (S.journal[d] && S.journal[d].hw) || {}, tl = [...new Set(all.filter(isDay).map(s => s.teacher).filter(Boolean))];
+  return head(`수업일지 · 숙제 · ${md(d)} (${dn})`, `반 숙제는 한 번만 쓰면 그날 수업 학생 모두에게 들어감 · 학생 칸은 완료 → 부분 → 미완`, `<input type="date" id="attDate" value="${d}">`) + `
   <div class="row">${teacherSeg()}${scopeSeg(all.length, all.filter(isDay).length, dn)}</div>
+  ${tl.length ? `<div class="grid g2">${tl.map(t => { const v = hwT[t] || ''; return `<section class="card col"><div class="row between"><h2>${esc(t)} 반 숙제 <span class="small">${all.filter(s => isDay(s) && s.teacher === t).length}명</span></h2><span class="row">${!v && prevHw(d, t) ? `<button class="btn sm" data-act="hwPrev" data-v="${esc(t)}">지난 수업 숙제 불러오기</button>` : ''}${v ? `<button class="btn sm" data-copy="${esc(hwMsg(d, v))}">카톡 문구 복사</button>` : ''}</span></div><textarea data-jhw="${esc(t)}" rows="3" placeholder="예: 신택스 3강 복습 · 단어 Day 12 · 워크북 20~23쪽">${esc(v)}</textarea></section>`; }).join('')}</div>` : ''}
   <section class="card" style="padding:8px 16px"><div class="scroll"><table class="stack"><thead><tr><th>학생</th><th>숙제</th><th style="width:30%">진도</th><th style="width:36%">메모</th></tr></thead><tbody>
   ${L.map(s => { const r = j[s.id] || {}; return `<tr><td data-l="학생">${who(s)}${isDay(s) ? ' <span class="pill p-info">오늘 수업</span>' : ''}</td><td data-l="숙제"><button class="hwb ${r.hw ? 'hw-' + r.hw : ''}" data-hw="${s.id}">${r.hw || '—'}</button></td><td data-l="진도"><input type="text" data-j="${s.id}|prog" value="${esc(r.prog || '')}" placeholder="${esc(s.syntax ? '신택스 ' + s.syntax : '')}"></td><td data-l="메모"><input type="text" data-j="${s.id}|memo" value="${esc(r.memo || '')}"></td></tr>`; }).join('') || `<tr><td colspan="4" class="empty">${dn}요일 수업 학생이 없어요</td></tr>`}
   </tbody></table></div></section>`;
@@ -397,10 +404,11 @@ VIEWS.inq = () => {
   const all = Object.values(S.inq).sort((a, b) => (b.d || '').localeCompare(a.d || ''));
   const consulted = all.filter(q => q.consulted === 'O' || ['등록', '미등록', '고민중'].includes(q.st)).length, reg = all.filter(q => q.st === '등록').length;
   const src = {}; all.forEach(q => (q.src || '기타').split(',').forEach(x => { x = x.trim() || '기타'; src[x] = (src[x] || 0) + 1; }));
+  const via = {}; all.forEach(q => { if (q.via) via[q.via] = (via[q.via] || 0) + 1; }); const nVia = Object.values(via).reduce((a, b) => a + b, 0);
   const tabs = ['진행 중', '등록', '미등록'];
   const list = S.inqTab === '진행 중' ? null : all.filter(q => q.st === S.inqTab);
   return head('문의 · 상담', `전체 ${all.length}건 · 상담 ${consulted}건 · 등록 ${reg}건 (${all.length ? Math.round(reg / all.length * 100) : 0}%)`, `<button class="btn dark" data-act="newInq">새 문의</button>`) + `
-  <section class="card col"><h2>들어온 경로</h2><div class="col" style="gap:8px">${Object.entries(src).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => `<div style="display:grid;grid-template-columns:120px minmax(0,1fr) 40px;gap:10px;align-items:center"><span class="small">${esc(k)}</span><div class="bar"><i style="width:${Math.round(n / all.length * 100)}%"></i></div><b style="text-align:right">${n}</b></div>`).join('')}</div></section>
+  <section class="card col"><h2>들어온 경로</h2><div class="col" style="gap:8px">${Object.entries(src).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => `<div style="display:grid;grid-template-columns:120px minmax(0,1fr) 40px;gap:10px;align-items:center"><span class="small">${esc(k)}</span><div class="bar"><i style="width:${Math.round(n / all.length * 100)}%"></i></div><b style="text-align:right">${n}</b></div>`).join('')}</div>${nVia ? `<h2 style="margin-top:6px">연락 방법 <span class="small">${nVia}건</span></h2>${hbars(via, nVia)}` : ''}</section>
   <div class="seg">${tabs.map(t => `<button data-act="inqTab" data-v="${t}" class="${S.inqTab === t ? 'on' : ''}">${t} ${t === '진행 중' ? all.filter(q => INQ_COLS.includes(q.st)).length : all.filter(q => q.st === t).length}</button>`).join('')}</div>
   ${list ? `<section class="card" style="padding:8px 16px"><div class="scroll"><table class="stack"><thead><tr><th>날짜</th><th>이름</th><th>경로</th><th>상담</th><th>신택스 · 단어</th></tr></thead><tbody>${list.map(q => `<tr class="click" data-inq="${q.id}"><td data-l="날짜">${esc(q.d)}</td><td data-l="이름"><b>${esc(q.name)}</b> <span class="small">${esc(q.school || '')}</span></td><td data-l="경로">${esc(q.src || '-')}</td><td data-l="상담">${esc(q.by || '-')}</td><td data-l="신택스">${esc(q.syntax || '-')} · ${esc(q.vocab || '-')}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">없어요</td></tr>'}</tbody></table></div></section>`
     : `<div class="scroll"><div class="kan">${INQ_COLS.map(c => { const xs = all.filter(q => q.st === c); return `<div class="colm"><h3>${c} <span class="small">${xs.length}</span></h3>${xs.map(q => `<button class="it" data-inq="${q.id}"><b>${esc(q.name || q.who)}</b><span class="small">${esc(q.d)} · ${esc(q.school || '')} · ${esc(q.src || '')}</span>${q.when ? `<span class="small">상담 ${esc(q.when)}</span>` : ''}</button>`).join('') || '<span class="small" style="padding:4px">없음</span>'}</div>`; }).join('')}</div></div>`}`;
@@ -426,7 +434,7 @@ VIEWS.pay = () => {
     <span class="kpi"><span class="k">청구</span><span class="v">${vals.length}<small>명</small></span><span class="s">${won(tot)}원</span></span>
     <span class="kpi"><span class="k">납부</span><span class="v"><span class="hl">${paid.length}</span><small>명</small></span><span class="s">${won(paid.reduce((a, [, x]) => a + x.total, 0))}원</span></span>
     <span class="kpi ${vals.length - paid.length ? 'bad' : ''}"><span class="k">미납</span><span class="v">${vals.length - paid.length}<small>명</small></span><span class="s">${won(tot - paid.reduce((a, [, x]) => a + x.total, 0))}원</span></span>
-    <span class="kpi"><span class="k">수업 횟수</span><span class="v" style="font-size:17px">월·수 ${sessionsIn(m, ['월', '수'])} · 화·목 ${sessionsIn(m, ['화', '목'])}</span><span class="s">공휴일 ${((S.meta.holidays || []).filter(h => h.startsWith(m))).length}일 뺌</span></span>
+    <span class="kpi"><span class="k">수업 횟수</span><span class="v" style="font-size:17px">${(() => { const c = [...new Set(live().map(s => (s.days || []).join('·')).filter(Boolean))].sort(); return (c.length ? c : ['월·수', '화·목']).slice(0, 4).map(k => k + ' ' + sessionsIn(m, k.split('·'))).join(' · '); })()}</span><span class="s">공휴일 ${((S.meta.holidays || []).filter(h => h.startsWith(m))).length}일 뺌</span></span>
     <span class="kpi"><span class="k">요금 (8회)</span><span class="v" style="font-size:14px;white-space:normal">${Object.entries(S.meta.base || {}).map(([k, v]) => k + ' ' + won(v / 1000) + '천').join(' · ')}</span></span>
   </div>
   <div class="row">${teacherSeg()}<span class="sp"></span><button class="btn" data-act="copyUnpaid">미납 명단 복사</button><button class="btn" data-act="syncBill">재원생 빠진 줄 채우기</button></div>
@@ -591,7 +599,7 @@ function inqDlg(qid) {
     <label class="f">날짜<input type="date" id="iD" value="${esc(q.d || today())}"></label><label class="f">단계<select id="iSt">${optList(sts, q.st)}</select></label>
     <label class="f">학생 이름<input type="text" id="iName" required value="${esc(q.name || '')}"></label><label class="f">학교 · 학년<input type="text" id="iSchool" value="${esc(q.school || '')}" placeholder="예: 만월중2"></label>
     <label class="f">연락한 사람<select id="iWho">${optList(['어머니', '아버지', '학생', '기타'], q.who)}</select></label><label class="f">연락처<input type="tel" id="iPhone" value="${esc(q.phone || '')}"></label>
-    <label class="f">들어온 경로<select id="iSrc">${optList([...new Set([...(m.sources || []), q.src].filter(Boolean))], q.src)}</select></label><label class="f">상담 일시<input type="text" id="iWhen" value="${esc(q.when || '')}" placeholder="예: 12/3 18:00"></label>
+    <label class="f">알게 된 곳<select id="iSrc">${optList(['', ...new Set([...SRC_BASE, ...(m.sources || []), q.src].filter(Boolean))], q.src || '')}</select></label><label class="f">연락 방법 <span class="small">플레이스 · QR은 여기</span><select id="iVia">${optList(VIA, q.via || '')}</select></label><label class="f">상담 일시<input type="text" id="iWhen" value="${esc(q.when || '')}" placeholder="예: 12/3 18:00"></label>
     <label class="f">상담자<select id="iBy">${optList(['', ...teachers()], q.by)}</select></label><label class="f">레벨테스트 결과<input type="text" id="iTest" value="${esc(q.test || '')}"></label>
     <label class="f">신택스 배정<select id="iSyn"><option value="">-</option>${optList(m.syntax || [], q.syntax)}</select></label><label class="f">단어 배정<select id="iVoc"><option value="">-</option>${optList(m.vocab || [], q.vocab)}</select></label>
     <label class="f">이전 학원<input type="text" id="iPrev" value="${esc(q.prevAcademy || '')}"></label><label class="f">목표<input type="text" id="iGoal" value="${esc(q.goal || '')}"></label></div>
@@ -601,7 +609,7 @@ function inqDlg(qid) {
     async () => { await saveInq(); $('#dlg').close(); });
   async function saveInq() {
     const id = qid || newId('q');
-    const n = { d: fv('iD'), st: fv('iSt'), name: fv('iName'), school: fv('iSchool'), who: fv('iWho'), phone: fv('iPhone'), src: fv('iSrc'), when: fv('iWhen'), by: fv('iBy'), test: fv('iTest'), syntax: fv('iSyn'), vocab: fv('iVoc'), prevAcademy: fv('iPrev'), goal: fv('iGoal'), call: fv('iCall'), face: fv('iFace') };
+    const n = { d: fv('iD'), st: fv('iSt'), name: fv('iName'), school: fv('iSchool'), who: fv('iWho'), phone: fv('iPhone'), src: fv('iSrc'), via: fv('iVia'), when: fv('iWhen'), by: fv('iBy'), test: fv('iTest'), syntax: fv('iSyn'), vocab: fv('iVoc'), prevAcademy: fv('iPrev'), goal: fv('iGoal'), call: fv('iCall'), face: fv('iFace') };
     if (!n.name) { toast('학생 이름을 적어 주세요'); throw new Error('no name'); }
     if (['등록', '미등록', '고민중', '레벨테스트'].includes(n.st)) n.consulted = 'O';
     await save(() => st.merge(`${B}/inq/${id}`, n), '저장했어요');
@@ -631,6 +639,7 @@ document.addEventListener('click', async e => {
   if (a === 'login') return save(() => st.signIn());
   if (a === 'logout') { await st.signOut(); return location.reload(); }
   if (a === 'teacher') { S.teacher = D.v; return render(); }
+  if (a === 'hwPrev') { const v = prevHw(S.date, D.v); return save(() => st.merge(`${B}/journal/${S.date}`, { d: S.date, hw: { [D.v]: v } })); }
   if (a === 'cmsTab') { S.cmsTab = D.v; return render(); }
   if (a === 'attScope') { S.attScope = D.v; return render(); }
   if (a === 'kioskExit') {
@@ -730,6 +739,7 @@ async function punch(s) {
 document.addEventListener('change', e => {
   const t = e.target, D = t.dataset;
   if (t.id === 'attDate') { S.date = t.value || today(); watchDay(); return render(); }
+  if (D.jhw) return save(() => st.merge(`${B}/journal/${S.date}`, { d: S.date, hw: { [D.jhw]: t.value.trim() || DEL } }));
   if (D.j) { const [sid, f] = D.j.split('|'); return save(() => st.merge(`${B}/journal/${S.date}`, { d: S.date, rows: { [sid]: { [f]: t.value.trim() || DEL } } })); }
   if (D.bill) {
     const [sid, f] = D.bill.split('|'), x = billRows(S.month)[sid];
