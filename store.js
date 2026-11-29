@@ -12,6 +12,9 @@ const CONFIG = {
   appId: '1:1039637490828:web:4e5b06004f7352a40a5fa9'
 };
 export const OWNER = 'ringo9204@gmail.com';
+// 누가 언제 고쳤는지 — 모든 문서에 _by · _at 를 같이 남김
+let who = '';
+const stamp = d => Object.assign({}, d, { _by: who, _at: Date.now() });
 
 function deepMerge(a, b) {
   const o = Object.assign({}, a);
@@ -48,8 +51,9 @@ function memStore(seed) {
     watchCol(col, where, cb) { const s = { run: () => cb(docsIn(col).filter(d => match(d.data, where || []))) }; subs.add(s); setTimeout(s.run, 0); return () => subs.delete(s); },
     async getDoc(path) { return db[path] ? clone(db[path]) : null; },
     async getCol(col, where) { return docsIn(col).filter(d => match(d.data, where || [])); },
-    async set(path, data) { db[path] = clone(data); fire(); },
-    async merge(path, data) { db[path] = deepMerge(db[path] || {}, data); fire(); },
+    setWho(e) { who = e; },
+    async set(path, data) { db[path] = clone(stamp(data)); fire(); },
+    async merge(path, data) { db[path] = deepMerge(db[path] || {}, stamp(data)); fire(); },
     async del(path) { delete db[path]; fire(); },
     async batch(ops) { for (const o of ops) { if (o.del) delete db[o.path]; else db[o.path] = clone(o.data); } fire(); },
     reset() { db = seed ? clone(seed) : {}; fire(); }
@@ -82,8 +86,9 @@ async function fbStore() {
     watchCol(col, where, cb, err) { return F.onSnapshot(q(col, where), s => cb(s.docs.map(d => ({ id: d.id, data: d.data() }))), err); },
     async getDoc(path) { const s = await F.getDoc(ref(path)); return s.exists() ? s.data() : null; },
     async getCol(col, where) { const s = await F.getDocs(q(col, where)); return s.docs.map(d => ({ id: d.id, data: d.data() })); },
-    set: (path, data) => F.setDoc(ref(path), data),
-    merge: (path, data) => F.setDoc(ref(path), fix(data), { merge: true }),
+    setWho(e) { who = e; },
+    set: (path, data) => F.setDoc(ref(path), stamp(data)),
+    merge: (path, data) => F.setDoc(ref(path), fix(stamp(data)), { merge: true }),
     del: path => F.deleteDoc(ref(path)),
     async batch(ops) {
       for (let i = 0; i < ops.length; i += 400) {
