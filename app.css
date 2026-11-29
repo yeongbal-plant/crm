@@ -175,3 +175,12 @@ body.kioskmode #side{display:none}body.kioskmode #shell{grid-template-columns:mi
 .mini{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line2);font-size:13.5px}.mini:first-child{border-top:0}
 @media(max-width:1100px){.dash{grid-template-columns:minmax(0,1fr)}}
 table td:first-child,table th:first-child{white-space:nowrap}
+/* 톡 */
+.talkg{display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:12px;align-items:start}
+.talkg .list>div.click:hover{background:var(--soft)}
+.msgs{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto;padding:4px 2px}
+.bub{max-width:80%;padding:9px 12px;border-radius:14px;background:#EEF0F2;white-space:pre-wrap;word-break:break-word;align-self:flex-start;line-height:1.5}
+.bub.me{align-self:flex-end;background:var(--ink);color:#fff}
+.bub .small{display:block;opacity:.7;margin-top:3px;font-size:11px}
+.bub.me .small{color:#D6D9DE}
+@media (max-width:900px){.talkg{grid-template-columns:minmax(0,1fr)}.talkg.open>section:first-child{display:none}.talkg:not(.open)>section:last-child{display:none}}

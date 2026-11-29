@@ -68,6 +68,10 @@ async function studentPage(tok) {
   const links = (s.contents || []).filter(c => !ytId(c.url));
   $('#pub').innerHTML = logo + `
   <section class="hero"><h1>${esc(s.name)} 학생</h1><p>${esc(s.school || '')} ${esc(s.grade || '')} · ${esc(s.teacher || '')} 선생님 · ${esc((s.days || []).join('·'))} 수업</p><p class="small" style="color:#AEB3BB">${md(s.updated)} 기준</p></section>
+  <section class="card col"><h2>톡 <span class="small">선생님께 바로 · 답장은 여기로 와요</span></h2>
+    ${s.room ? `<div class="col" style="gap:6px"><b class="small">${esc(s.teacher || '')} 반 공지</b><div class="msgs" id="roomBox" style="max-height:220px"></div></div>` : ''}
+    <div class="msgs" id="talkBox"></div>
+    <form id="tf" class="row"><select id="tWho"><option>어머니</option><option>아버지</option><option>학생</option></select><input type="text" id="tText" maxlength="1000" placeholder="메시지 쓰기" style="flex:1;min-width:0" required><button class="btn dark">보내기</button></form></section>
   <section class="card col"><h2>숙제</h2>${(s.hw || []).length ? `<div class="list">${s.hw.map(h => `<div style="display:block"><b>${md(h.d)}</b><p style="white-space:pre-wrap;margin-top:4px">${esc(h.t)}</p></div>`).join('')}</div>` : '<p class="empty">올라온 숙제가 없어요</p>'}</section>
   ${(s.exams || []).length ? `<section class="card col"><h2>다가오는 시험</h2><div class="list">${s.exams.map(x => `<div style="display:block"><b>${esc(x.title)} ${x.d ? md(x.d) : ''}</b><p class="small" style="white-space:pre-wrap">${esc(x.range || '')}</p></div>`).join('')}</div></section>` : ''}
   <section class="card col"><h2>최근 출결 · 점수</h2>
@@ -87,6 +91,15 @@ async function studentPage(tok) {
     <label class="f">선생님께 하고 싶은 말<textarea id="rNote" maxlength="600"></textarea></label>
     <label class="ck"><input type="checkbox" id="rAgree" required>수업 · 상담에 쓰기 위해 위 정보를 학원에 주는 데 동의합니다 (만 14세 미만은 보호자가 체크)</label>
     <button class="btn dark" type="submit">보내기</button></form>`;
+  const hm = t => new Date(t + 9 * 3600e3).toISOString().slice(5, 16).replace('T', ' ').replace('-', '/');
+  const draw = (el, L) => { const b = $(el); if (!b) return; b.innerHTML = L.length ? L.map(m => `<div class="bub ${m.from === 'p' ? 'me' : ''}">${esc(m.text)}<span class="small">${esc(m.by || '')} · ${hm(m.at || 0)}</span></div>`).join('') : '<p class="small">아직 글이 없어요</p>'; b.scrollTop = b.scrollHeight; };
+  st.watchCol(`${B}/share/${tok}/talk`, [], docs => draw('#talkBox', docs.map(d => d.data).sort((a, b) => a.at - b.at)), () => { });
+  if (s.room) st.watchCol(`${B}/room/${s.room}/msgs`, [], docs => draw('#roomBox', docs.map(d => d.data).sort((a, b) => a.at - b.at).slice(-20)), () => { });
+  $('#tf').addEventListener('submit', async e => {
+    e.preventDefault(); const text = fv('tText'); if (!text) return;
+    try { await st.set(`${B}/share/${tok}/talk/${rid()}`, { from: 'p', by: fv('tWho'), text: text.slice(0, 1000), at: Date.now() }); $('#tText').value = ''; }
+    catch (err) { console.error(err); toast('보내지 못했어요 · 다시 눌러 주세요'); }
+  });
   $('#rf').addEventListener('submit', async e => {
     e.preventDefault(); if (!$('#rAgree').checked) return toast('동의에 체크해 주세요');
     try { await st.set(`${P}/${rid()}`, { type: 'profile', prev: fv('rPrev'), prevLen: fv('rPrevLen'), eng: fv('rEng'), other: fv('rOther'), books: fv('rBooks'), goal: fv('rGoal'), mbti: fv('rMbti').toUpperCase(), who: fv('rWho'), note: fv('rNote'), agree: true, at: Date.now() }); toast('보냈어요 · 고마워요'); $('#rf').reset(); }

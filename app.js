@@ -12,7 +12,7 @@ const EMPLOY = ['근로 (4대보험)', '프리랜서 (3.3%)', '시급 (공제 �
 const RATE0 = { pension: 4.75, health: 3.595, care: 13.14, employ: 0.9, free: 3.3 };
 const RATE_L = { pension: '국민연금 %', health: '건강보험 %', care: '장기요양 (건강보험료의 %)', employ: '고용보험 %', free: '프리랜서 원천징수 %' };
 // 역할마다 열 수 있는 화면 — 운영진은 전부
-const CAN = { teacher: ['today', 'students', 'student', 'att', 'journal', 'lms', 'cms', 'inq', 'exams', 'kiosk', 'me'], assistant: ['today', 'students', 'student', 'att', 'journal', 'lms', 'kiosk', 'me'] };
+const CAN = { teacher: ['today', 'students', 'student', 'att', 'journal', 'lms', 'cms', 'talk', 'inq', 'exams', 'kiosk', 'me'], assistant: ['today', 'students', 'student', 'att', 'journal', 'lms', 'talk', 'kiosk', 'me'] };
 const SUBR = { '힘들어서': ['숙제 양', '수업 난도', '테스트 부담'], '타학원과의 시간문제': ['수학 학원 시간', '다른 과목 학원', '학교 · 방과후'], '진로(입시 방향) 변경': ['예체능', '특목 · 자사고 준비', '유학 · 대안학교'], '이사/거리가 멀어서': ['이사', '통학 거리 · 차량'], '과외 하고 싶어서': ['1:1 원함', '가격'], '성적이 안 올라서': ['내신 하락', '모의고사 정체', '기대와 다름'], '수강료 부담': ['형제 함께 다님', '다른 학원과 비교', '집안 사정'] };
 const TPL0 = {
   absent: { t: '결석 안내', v: '{이름} {날짜}', d: '[영어발전소] {이름} 학생이 오늘({날짜}) 수업에 출석하지 않았습니다. 보충 일정은 따로 안내드리겠습니다.' },
@@ -64,6 +64,7 @@ const ICO = {
   me: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="11" r="2"/><path d="M6.5 16c.5-1.5 1.4-2.2 2.5-2.2s2 .7 2.5 2.2M14 10h4M14 13.5h3"/>',
   admin: '<path d="M9 5h10M9 12h10M9 19h10"/><path d="m3.5 5 1 1 2-2M3.5 12l1 1 2-2M3.5 19l1 1 2-2"/>',
   lms: '<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>',
+  talk: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>',
   cms: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
@@ -73,7 +74,7 @@ const ico = k => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" st
 const S = {
   user: null, meta: null, students: {}, inq: {}, att: {}, journal: {}, bills: {}, stuEv: [], todos: {}, tests: {}, contents: {}, evRecent: [], testDate: today(), cmsTab: '전체', attScope: '전체',
   view: 'today', sel: null, date: today(), month: ym(today()), teacher: '전체', q: '', inqTab: '진행 중', winTab: '전체', stuTab: '재원',
-  inbox: {}, stuIn: [], staff: {}, staffPay: {}, payroll: {}, work: {}, logins: [], payslips: [], payM: ym(today()), lmsMode: '단어',
+  inbox: {}, stuIn: [], talk: {}, room: {}, talkRead: {}, talkSel: null, staff: {}, staffPay: {}, payroll: {}, work: {}, logins: [], payslips: [], payM: ym(today()), lmsMode: '단어',
   ready: { meta: false, students: false, staff: false }
 };
 let st, unsub = [], selUnsub = null, monthUnsub = null;
@@ -114,7 +115,7 @@ function nav() {
   const L = live(), unpaid = unpaidRows().length, newInq = Object.values(S.inq).filter(q => q.st === '새 문의').length;
   const g = [
     [null, [['today', '오늘'], ['dash', '대시보드']]],
-    ['학생', [['students', '학생'], ['att', '출결'], ['journal', '수업일지 · 숙제'], ['lms', '단어 · 진도'], ['cms', '자료실']]],
+    ['학생', [['students', '학생'], ['att', '출결'], ['journal', '수업일지 · 숙제'], ['lms', '단어 · 진도'], ['cms', '자료실'], ['talk', '톡', talkUnread()]]],
     ['상담 · 등록', [['inq', '문의 · 상담', newInq], ['exit', '퇴원']]],
     ['운영', [['admin', '행정', adminTasks().filter(t => t.urgent).reduce((a, t) => a + t.items.length, 0)], ['pay', '수강료 · 결제', unpaid], ['winter', '윈터스쿨'], ['staff', '직원 · 급여'], ['me', '내 근무 · 급여']]],
     ['학교', [['exams', '시험 · 방학']]],
@@ -412,7 +413,7 @@ VIEWS.student = () => {
       ${(() => {
         const ins = S.stuIn, prof = ins.filter(x => x.type === 'profile').sort((a, b) => b.at - a.at)[0], ph = ins.map((x, i) => [x, i]).filter(([x]) => x.type === 'photo').sort((a, b) => b[0].at - a[0].at), wt = ins.filter(x => x.type === 'watch').sort((a, b) => b.at - a.at);
         const gm = GTYPES(), weak = String(s.weak || '').split(/[,·\s]+/).filter(Boolean), rec = weak.map(w => (gm.find(([k]) => k === w) || [])[1]).filter(Boolean);
-        return `<section class="card col"><div class="row between"><h2>학생 · 학부모 링크</h2>${s.shareTok ? `<span class="row"><button class="btn sm" data-copy="${esc(shareUrl(s.shareTok))}">링크 복사</button><button class="btn sm ghost" data-act="shareSync" data-v="${s.id}">새로 고침</button></span>` : `<button class="btn sm dark" data-act="shareMake" data-v="${s.id}">링크 만들기</button>`}</div>
+        return `<section class="card col"><div class="row between"><h2>학생 · 학부모 링크</h2>${s.shareTok ? `<span class="row"><button class="btn sm" data-copy="${esc(shareUrl(s.shareTok))}">링크 복사</button><button class="btn sm ghost" data-act="shareSync" data-v="${s.id}">새로 고침</button><a class="btn sm" href="#talk" data-act="talkSel" data-v="s:${s.id}">톡${talkUnread(s.shareTok) ? ' ' + talkUnread(s.shareTok) : ''}</a></span>` : `<button class="btn sm dark" data-act="shareMake" data-v="${s.id}">링크 만들기</button>`}</div>
           <p class="small">숙제 · 출결 · 점수 · 시험 범위 · 영상을 보고, 학생 정보 · 사진을 보내는 화면 · 로그인 없음</p>
           ${prof ? `<div class="list"><div style="display:block"><div class="row between"><b>학생이 보낸 정보 <span class="small">${md(new Date(prof.at + 9 * 3600e3).toISOString())} · ${esc(prof.who || '')}</span></b><button class="btn sm" data-act="profApply" data-v="${s.id}">학생 정보에 넣기</button></div><p class="small">${[['전 학원', prof.prev], ['기간', prof.prevLen], ['영어', prof.eng], ['다른 과목', prof.other], ['교재', prof.books], ['목표', prof.goal], ['MBTI', prof.mbti], ['하고 싶은 말', prof.note]].filter(x => x[1]).map(([k, v]) => `${k} ${esc(v)}`).join(' · ')}</p></div></div>` : ''}
           ${ph.length ? `<div class="thumbs" style="display:flex;gap:8px;flex-wrap:wrap">${ph.slice(0, 12).map(([x, i]) => /^data:image\/jpeg;base64,/.test(x.img || '') ? `<button class="btn ghost" style="padding:0;border:0" data-act="photo" data-v="${i}" title="${esc(x.kind)} ${md(x.d)}"><img src="${x.img}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"></button>` : '').join('')}</div>` : ''}
@@ -577,12 +578,39 @@ function buildShare(s) {
   const hw = Object.entries(S.journal).filter(([d, j]) => j.hw && j.hw[s.teacher] && (s.days || []).includes(wd(d))).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 5).map(([d, j]) => ({ d, t: j.hw[s.teacher] }));
   const ex = ((S.meta && S.meta.exams) || []).filter(e => e.school && (s.school || '').startsWith(String(e.school).replace(/중|고|초$/, '')) && (s.grade || '').endsWith(String(e.grade || ''))).map(e => ({ title: `${e.school} ${e.grade || ''}`, range: [e.range, e.extra].filter(Boolean).join(' · '), d: '' }));
   const cs = Object.values(S.contents).filter(c => targetOf(c.to).some(x => x.id === s.id) && /^https?:\/\//i.test(c.url || '')).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 20).map(c => ({ id: c.id, title: c.title || '', kind: c.kind || '', url: c.url }));
-  return { sid: s.id, name: s.name || '', school: s.school || '', grade: s.grade || '', teacher: s.teacher || '', days: s.days || [], hw, att: recentAtt(s.id).slice(0, 10), words: testsOf(s.id).slice(0, 5).map(t => ({ d: t.d, score: t.score, total: t.total, title: t.title })), oral: oralOf(s.id).slice(0, 3), exams: ex, contents: cs, updated: today() };
+  return { sid: s.id, name: s.name || '', school: s.school || '', grade: s.grade || '', teacher: s.teacher || '', days: s.days || [], hw, att: recentAtt(s.id).slice(0, 10), words: testsOf(s.id).slice(0, 5).map(t => ({ d: t.d, score: t.score, total: t.total, title: t.title })), oral: oralOf(s.id).slice(0, 3), exams: ex, contents: cs, room: ((S.meta && S.meta.rooms) || {})[s.teacher] || '', updated: today() };
 }
 // 링크가 있는 학생의 화면 자료를 다시 씀 — 숙제 · 출결 · 점수를 저장할 때마다
 function syncShare(ids) { const L = [...new Set(ids)].map(id => S.students[id]).filter(x => x && x.shareTok); if (!L.length) return; st.batch(L.map(x => ({ path: `${B}/share/${x.shareTok}`, data: buildShare(x) }))).catch(e => console.error(e)); }
 const GTYPES = () => String((S.meta && S.meta.gmap) || '').split('\n').map(l => l.split(/[:：→]/)).filter(x => x.length >= 2 && x[0].trim()).map(([k, v]) => [k.trim(), v.trim()]);
 function photoDlg(i) { const x = S.stuIn[i]; if (!x || !/^data:image\/jpeg;base64,/.test(x.img || '')) return; dlg(`${esc(x.kind || '사진')} · ${md(x.d)}`, `<img src="${x.img}" alt="" style="width:100%;border-radius:8px">`, ''); }
+
+// ---------- 톡 (반 공지방 · 1:1) ----------
+// 1:1 = crm/yb/share/{링크번호}/talk · 반 공지방 = crm/yb/room/{방번호}/msgs · 학부모는 학생 링크 화면(form.html)에서 씀
+const talkW = {};
+function syncTalkWatch() {
+  if (!st || !S.user) return;
+  const want = new Set();
+  live().forEach(x => { if (x.shareTok) want.add('s:' + x.shareTok); });
+  Object.values((S.meta && S.meta.rooms) || {}).forEach(rt => want.add('r:' + rt));
+  for (const k of Object.keys(talkW)) if (!want.has(k)) { talkW[k](); delete talkW[k]; }
+  for (const k of want) if (!talkW[k]) { const t = k[0], id = k.slice(2); talkW[k] = st.watchCol(t === 's' ? `${B}/share/${id}/talk` : `${B}/room/${id}/msgs`, [], docs => { (t === 's' ? S.talk : S.room)[id] = docs.map(d => Object.assign({ id: d.id }, d.data)).sort((a, b) => (a.at || 0) - (b.at || 0)); render(); }, () => { }); }
+}
+const talkUnread = tok => tok ? (S.talk[tok] || []).filter(m => m.from === 'p' && m.at > (S.talkRead[tok] || 0)).length : live().reduce((a, x) => a + (x.shareTok ? talkUnread(x.shareTok) : 0), 0);
+const hm = t => new Date(t + 9 * 3600e3).toISOString().slice(5, 16).replace('T', ' ').replace('-', '/');
+const bubbles = (L, meFrom) => L.length ? L.map(m => `<div class="bub ${m.from === meFrom ? 'me' : ''}">${esc(m.text)}${m.img && /^data:image\/jpeg;base64,/.test(m.img) ? `<img src="${m.img}" alt="" style="max-width:100%;border-radius:8px;margin-top:6px">` : ''}<span class="small">${esc(m.by || '')} · ${hm(m.at || 0)}</span></div>`).join('') : '<p class="empty">아직 대화가 없어요</p>';
+VIEWS.talk = () => {
+  const rooms = (S.meta && S.meta.rooms) || {}, sel = S.talkSel || '';
+  const ones = live().filter(x => x.shareTok && (S.teacher === '전체' || x.teacher === S.teacher)).map(x => ({ x, last: (S.talk[x.shareTok] || []).slice(-1)[0], n: talkUnread(x.shareTok) })).sort((a, b) => ((b.last || {}).at || 0) - ((a.last || {}).at || 0) || sortName(a.x, b.x));
+  const noLink = live().filter(x => !x.shareTok).length;
+  const list = `<section class="card col"><h2>반 공지방</h2><div class="list">${teachers().map(t => `<div class="click" data-act="talkSel" data-v="r:${esc(t)}" style="cursor:pointer;${sel === 'r:' + t ? 'background:var(--soft)' : ''}"><span><b>${esc(t)} 반</b> <span class="small">${rooms[t] ? ((S.room[rooms[t]] || []).length + '개 글') : '아직 없음'}</span></span></div>`).join('')}</div>
+    <h2 style="margin-top:6px">1:1</h2>${ones.length ? `<div class="list">${ones.map(o => `<div class="click" data-act="talkSel" data-v="s:${o.x.id}" style="cursor:pointer;${sel === 's:' + o.x.id ? 'background:var(--soft)' : ''}"><span class="who"><b>${esc(o.x.name)}</b><span class="small">${o.last ? esc(String(o.last.text || '사진').slice(0, 24)) : '대화 없음'}</span></span>${o.n ? `<span class="pill p-red">${o.n}</span>` : ''}</div>`).join('')}</div>` : '<p class="small">학생 카드에서 「링크 만들기」를 하면 1:1 방이 생겨요</p>'}${noLink ? `<p class="small">링크 없는 학생 ${noLink}명</p>` : ''}</section>`;
+  let pane = '<section class="card empty">왼쪽에서 방을 고르세요</section>';
+  if (sel.startsWith('r:')) { const t = sel.slice(2), rt = rooms[t]; pane = `<section class="card col"><div class="row between"><h2>${esc(t)} 반 공지방</h2><button class="btn sm ghost" data-act="talkSel" data-v="">목록</button></div>${rt ? `<p class="small">이 반 학생 · 학부모 링크 화면에 보여요 · 반 숙제를 쓰면 자동으로 올라와요</p><div class="msgs">${bubbles(S.room[rt] || [], 's')}</div><form id="talkForm" class="row"><input type="text" id="tkText" maxlength="1000" placeholder="공지 쓰기" style="flex:1;min-width:0" required><button class="btn dark">보내기</button></form>` : `<p class="small">아직 방이 없어요</p><button class="btn dark" data-act="roomMake" data-v="${esc(t)}" style="align-self:flex-start">${esc(t)} 반 공지방 만들기</button>`}</section>`; }
+  if (sel.startsWith('s:')) { const x = S.students[sel.slice(2)]; if (x && x.shareTok) pane = `<section class="card col"><div class="row between"><h2>${esc(x.name)} <span class="small">${esc(x.school || '')} ${esc(x.grade || '')} · 보호자 ${esc(x.parentPhone || '-')}</span></h2><span class="row"><a class="btn sm" href="#student/${x.id}">학생 카드</a><button class="btn sm ghost" data-act="talkSel" data-v="">목록</button></span></div><div class="msgs">${bubbles(S.talk[x.shareTok] || [], 's')}</div><form id="talkForm" class="row"><input type="text" id="tkText" maxlength="1000" placeholder="답장 쓰기" style="flex:1;min-width:0" required><button class="btn dark">보내기</button></form></section>`; }
+  return head('톡', `반 공지방 · 1:1 · 학부모는 학생 링크 화면에서 씀 · 안 읽은 글 ${talkUnread()}개`) + `<div class="row">${teacherSeg()}</div><div class="talkg ${sel ? 'open' : ''}">${list}${pane}</div>`;
+};
+function talkMarkRead() { const sel = S.talkSel || ''; if (!sel.startsWith('s:')) return; const x = S.students[sel.slice(2)]; if (x && x.shareTok && talkUnread(x.shareTok)) st.set(`${B}/talkRead/${x.shareTok}`, { at: Date.now() }).catch(() => { }); }
 
 // ---------- 직원 · 급여 ----------
 const rates = () => Object.assign({}, RATE0, (S.meta && S.meta.payRates) || {});
@@ -848,6 +876,8 @@ document.addEventListener('click', async e => {
   if (a === 'teacher') { S.teacher = D.v; return render(); }
   if (a === 'lmsMode') { S.lmsMode = D.v; return render(); }
   if (a === 'photo') return photoDlg(+D.v);
+  if (a === 'talkSel') { S.talkSel = D.v || null; render(); talkMarkRead(); setTimeout(() => { const m = $('.msgs'); if (m) m.scrollTop = m.scrollHeight; }, 50); return; }
+  if (a === 'roomMake') { const t = D.v, rt = newTok(); return save(async () => { await st.set(`${B}/room/${rt}`, { teacher: t }); await st.merge(B, { rooms: { [t]: rt } }); syncShare(live().filter(x => x.teacher === t).map(x => x.id)); }, t + ' 반 공지방을 만들었어요'); }
   if (a === 'shareMake' || a === 'shareSync') { const s = S.students[D.v]; if (!s) return; const tok = s.shareTok || newTok(); return save(async () => { if (!s.shareTok) { await st.merge(`${B}/students/${s.id}`, { shareTok: tok }); s.shareTok = tok; watchStudent(s.id); } await st.set(`${B}/share/${tok}`, buildShare(Object.assign({}, s, { shareTok: tok }))); }, a === 'shareMake' ? '링크를 만들었어요 · 「링크 복사」로 보내면 돼요' : '새로 고쳤어요'); }
   if (a === 'profApply') { const s = S.students[D.v], p = S.stuIn.filter(x => x.type === 'profile').sort((x, y) => y.at - x.at)[0]; if (!s || !p) return; return save(() => st.merge(`${B}/students/${s.id}`, { profile: { prev: p.prev || '', prevLen: p.prevLen || '', eng: p.eng || '', other: p.other || '', books: p.books || '', goal: p.goal || '', mbti: p.mbti || '', note: p.note || '', from: '학생 링크 ' + today() } }), '학생 정보에 넣었어요'); }
   if (a === 'inboxTake') { const x = S.inbox[D.v]; if (!x) return; const id = newId('q'); return save(async () => { await st.set(`${B}/inq/${id}`, { d: x.d || today(), st: '새 문의', name: x.name || '', school: x.school || '', who: x.who || '', phone: x.phone || '', src: x.src || '', via: x.via || '', when: x.want || '', call: x.note ? '온라인 신청 · ' + x.note : '온라인 신청' }); await st.del(`${B}/inbox/${D.v}`); }, '문의로 옮겼어요'); }
@@ -962,7 +992,7 @@ async function punch(s) {
 document.addEventListener('change', e => {
   const t = e.target, D = t.dataset;
   if (t.id === 'attDate') { S.date = t.value || today(); watchDay(); return render(); }
-  if (D.jhw) { const dn = wd(S.date); return save(() => st.merge(`${B}/journal/${S.date}`, { d: S.date, hw: { [D.jhw]: t.value.trim() || DEL } })).then(() => syncShare(live().filter(x => x.teacher === D.jhw && (x.days || []).includes(dn)).map(x => x.id))); }
+  if (D.jhw) { const dn = wd(S.date), rt = ((S.meta && S.meta.rooms) || {})[D.jhw], v = t.value.trim(); if (rt) (v ? st.set(`${B}/room/${rt}/msgs/hw_${S.date}`, { from: 's', by: D.jhw + ' 반 숙제', text: hwMsg(S.date, v), at: Date.now() }) : st.del(`${B}/room/${rt}/msgs/hw_${S.date}`)).catch(() => { }); return save(() => st.merge(`${B}/journal/${S.date}`, { d: S.date, hw: { [D.jhw]: v || DEL } })).then(() => syncShare(live().filter(x => x.teacher === D.jhw && (x.days || []).includes(dn)).map(x => x.id))); }
   if (D.j) { const [sid, f] = D.j.split('|'); return save(() => st.merge(`${B}/journal/${S.date}`, { d: S.date, rows: { [sid]: { [f]: t.value.trim() || DEL } } })); }
   if (D.bill) {
     const [sid, f] = D.bill.split('|'), x = billRows(S.month)[sid];
@@ -1014,6 +1044,14 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; clearTimeout(S.qt); S.qt = setTimeout(() => { const pos = e.target.selectionStart; draw(); const q = $('#q'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } }, 150); } });
 document.addEventListener('submit', e => {
+  if (e.target.id === 'talkForm') {
+    e.preventDefault(); const text = fv('tkText'), sel = S.talkSel || ''; if (!text) return;
+    const msg = { from: 's', by: by(), text: text.slice(0, 1000), at: Date.now() };
+    const path = sel.startsWith('r:') ? `${B}/room/${((S.meta && S.meta.rooms) || {})[sel.slice(2)]}/msgs/${newId('m')}` : (() => { const x = S.students[sel.slice(2)]; return x && x.shareTok ? `${B}/share/${x.shareTok}/talk/${newId('m')}` : ''; })();
+    if (!path || path.includes('/undefined/')) return toast('방이 없어졌어요');
+    $('#tkText').value = '';
+    return save(() => st.set(path, msg)).then(() => { talkMarkRead(); setTimeout(() => { const m = $('.msgs'); if (m) m.scrollTop = m.scrollHeight; }, 80); });
+  }
   if (e.target.id === 'todoForm') { e.preventDefault(); const text = fv('tdText'); if (!text) return; const id = newId('t'); save(() => st.set(`${B}/todos/${id}`, { id, text, due: fv('tdDue'), sid: fv('tdSid'), done: false, at: Date.now(), by: by() }), '적었어요'); $('#tdText').value = ''; return; }
   if (e.target.id !== 'evForm') return; e.preventDefault();
   const sid = S.sel, t = fv('evT'), x = fv('evX'), d = fv('evD') || today(), next = fv('evNext'); if (!x) return;
@@ -1080,13 +1118,14 @@ function watchStudent(id) {
 function err(e) { console.error(e); const el = $('#offline'); if (el) { el.hidden = false; el.textContent = e && e.code === 'permission-denied' ? '이 계정은 운영 자료를 볼 권한이 없어요' : '자료를 불러오지 못했어요 · 인터넷을 확인해 주세요'; } }
 
 function startData() {
-  unsub.push(st.watchDoc(B, d => { S.meta = d; S.ready.meta = true; render(); }, e => { S.ready.meta = true; err(e); }));
-  unsub.push(st.watchCol(`${B}/students`, [], docs => { const o = {}; keep(docs).forEach(d => o[d.id] = Object.assign({ id: d.id }, d.data)); S.students = o; S.ready.students = true; render(); }, e => { S.ready.students = true; err(e); }));
+  unsub.push(st.watchDoc(B, d => { S.meta = d; S.ready.meta = true; syncTalkWatch(); render(); }, e => { S.ready.meta = true; err(e); }));
+  unsub.push(st.watchCol(`${B}/students`, [], docs => { const o = {}; keep(docs).forEach(d => o[d.id] = Object.assign({ id: d.id }, d.data)); S.students = o; S.ready.students = true; syncTalkWatch(); render(); }, e => { S.ready.students = true; err(e); }));
   unsub.push(st.watchCol(`${B}/inq`, [], docs => { const o = {}; keep(docs).forEach(d => o[d.id] = Object.assign({ id: d.id }, d.data)); S.inq = o; render(); }, err));
   unsub.push(st.watchCol(`${B}/todos`, [['done', '==', false]], docs => { const o = {}; keep(docs).forEach(d => o[d.id] = Object.assign({ id: d.id }, d.data)); S.todos = o; render(); }, err));
   unsub.push(st.watchCol(`${B}/tests`, [['d', '>=', shift(today(), -120)]], docs => { const o = {}; docs.forEach(d => o[d.id] = d.data); S.tests = o; render(); }, err));
   unsub.push(st.watchCol(`${B}/contents`, [], docs => { const o = {}; keep(docs).forEach(d => o[d.id] = Object.assign({ id: d.id }, d.data)); S.contents = o; render(); }, err));
   unsub.push(st.watchCol(`${B}/events`, [['d', '>=', shift(today(), -60)]], docs => { S.evRecent = keep(docs).map(d => Object.assign({ id: d.id }, d.data)); render(); }, err));
+  unsub.push(st.watchCol(`${B}/talkRead`, [], docs => { const o = {}; keep(docs).forEach(d => o[d.id] = d.data.at || 0); S.talkRead = o; render(); }, () => { }));
   unsub.push(st.watchCol(`${B}/inbox`, [], docs => { const o = {}; keep(docs).forEach(d => o[d.id] = d.data); S.inbox = o; render(); }, () => { }));
   unsub.push(st.watchCol(`${B}/staff`, [], docs => { const o = {}; keep(docs).forEach(d => o[d.id] = d.data); S.staff = o; S.ready.staff = true; if (!S.teacherSet) { S.teacherSet = true; const me = meStaff(); if (me && me.role !== 'admin' && me.teacherName) S.teacher = me.teacherName; } render(); }, err));
   unsub.push(st.watchCol(`${B}/work`, [['d', '>=', shift(today(), -100)]], docs => { const o = {}; keep(docs).forEach(d => o[d.id] = d.data); S.work = o; render(); }, err));
