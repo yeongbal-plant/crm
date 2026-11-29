@@ -121,7 +121,7 @@ td select{min-height:32px;font-size:13px}
 .hw-완료{background:var(--grnbg);color:var(--grn);border-color:transparent}.hw-부분{background:var(--ambbg);color:var(--amb);border-color:transparent}.hw-미완{background:var(--redbg);color:var(--red);border-color:transparent}
 
 /* 문의 칸 */
-.kan{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:12px;align-items:start}
+.kan{display:grid;grid-template-columns:repeat(5,minmax(180px,1fr));gap:12px;align-items:start}
 .kan .colm{background:#EEF0F2;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;min-width:0}
 .kan .colm>h3{padding:2px 4px;display:flex;gap:6px;align-items:baseline}
 .kan .it{background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 12px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:3px;width:100%}
@@ -163,7 +163,7 @@ body.kioskmode #side{display:none}body.kioskmode #shell{grid-template-columns:mi
   main{padding:16px 14px 60px}
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   .g2,.g3{grid-template-columns:minmax(0,1fr)}
-  .kan{grid-template-columns:repeat(4,minmax(78vw,1fr));overflow-x:auto}
+  .kan{grid-template-columns:repeat(5,minmax(78vw,1fr));overflow-x:auto}
   table.stack thead{display:none}table.stack tr{display:grid;padding:8px 0;border-top:1px solid var(--line2)}table.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}table.stack td::before{content:attr(data-l);color:var(--mute);font-size:12.5px;white-space:nowrap}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

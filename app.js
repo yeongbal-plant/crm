@@ -22,7 +22,7 @@ const TPL0 = {
   unpaid: { t: '미납 다시 안내', v: '{이름} {달} {금액} {상세}', d: '[영어발전소] {이름} 학생 {달} 수강료 {금액}원이 아직 확인되지 않아 다시 안내드립니다.\n{상세}\n이미 내셨다면 말씀 부탁드립니다. 감사합니다.' }
 };
 const tpl = (k, v = {}) => String(((S.meta && S.meta.tpl) || {})[k] || TPL0[k].d).replace(/\{([^}]+)\}/g, (m, x) => v[x] ?? '');
-const SRC_BASE = ['지인 소개', '맘카페', '네이버 블로그', '인스타그램', '네이버 검색', '설명회', 'PLAN·T 무료판', '전단 · 현수막', '기타'];
+const SRC_BASE = ['친구/지인소개', '맘카페', '블로그', '인스타그램', '네이버 검색', '설명회', 'PLAN·T 무료판', '워크인', '가족 추가 등록', '퇴원후 재등록', '전단 · 현수막', '기타'];
 const VIA = ['', '전화', '문자 · 카톡', '네이버 플레이스', '방문', '설명회 QR', 'PLAN·T 신청'];
 const prevHw = (d, t) => { const e = Object.entries(S.journal).filter(([k, j]) => k < d && j.hw && j.hw[t]).sort((a, b) => b[0].localeCompare(a[0]))[0]; return e ? e[1].hw[t] : ''; };
 const hwMsg = (d, t) => tpl('hw', { 날짜: `${md(d)}(${wd(d)})`, 숙제: t });
@@ -60,6 +60,8 @@ const ICO = {
   exams: '<rect x="4" y="4.5" width="16" height="16" rx="2.5"/><path d="M4 9.5h16M8.5 3v3M15.5 3v3"/>',
   kiosk: '<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M10 18h4"/>',
   plant: '<path d="M12 21V11"/><path d="M12 11c0-4 3-7 8-7 0 5-3 7-8 7zM12 13c0-3-2.5-5.5-7-5.5 0 4 2.5 5.5 7 5.5z"/>',
+  staff: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.8 3.6-5.8 7-5.8s6.2 2 7 5.8"/><path d="M15.5 13.5 12 17l-3.5-3.5"/>',
+  me: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="11" r="2"/><path d="M6.5 16c.5-1.5 1.4-2.2 2.5-2.2s2 .7 2.5 2.2M14 10h4M14 13.5h3"/>',
   admin: '<path d="M9 5h10M9 12h10M9 19h10"/><path d="m3.5 5 1 1 2-2M3.5 12l1 1 2-2M3.5 19l1 1 2-2"/>',
   lms: '<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>',
   cms: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
