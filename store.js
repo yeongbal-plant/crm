@@ -40,7 +40,8 @@ function memStore(seed) {
   return {
     kind: 'mem',
     onUser(cb) { authSubs.add(cb); setTimeout(() => cb(user), 0); },
-    async signIn() { user = { email: OWNER, name: '시험 계정' }; authSubs.forEach(f => f(user)); },
+    // 시험용: 주소에 &as=staff 를 붙이면 원장이 아닌 선생님 계정으로 들어감
+    async signIn() { const staff = new URLSearchParams(location.search).get('as') === 'staff'; user = staff ? { email: 'teacher@test.local', name: '시험 선생님' } : { email: OWNER, name: '시험 계정' }; authSubs.forEach(f => f(user)); },
     async signOut() { user = null; authSubs.forEach(f => f(user)); },
     async isStaff() { return true; },
     watchDoc(path, cb) { const s = { run: () => cb(db[path] ? clone(db[path]) : null) }; subs.add(s); setTimeout(s.run, 0); return () => subs.delete(s); },
