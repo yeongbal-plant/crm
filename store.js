@@ -1,0 +1,100 @@
+// 저장소 — Firebase(실제) · 메모리(시험용, 주소에 ?mem=1) 두 가지를 같은 모양으로 씀
+// 데이터 위치: crm/{지점}/... — PLAN·T와 같은 Firebase 프로젝트 · 같은 로그인 · 규칙은 plant-src/firebase/firestore.rules
+export const DEL = { __del: true };
+
+const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
+const CONFIG = {
+  apiKey: 'AIzaSyBKEazd3bS0xe3kf22wvOmKoU6jHmtkZPk',
+  authDomain: 'yeongbal-plant.firebaseapp.com',
+  projectId: 'yeongbal-plant',
+  storageBucket: 'yeongbal-plant.firebasestorage.app',
+  messagingSenderId: '1039637490828',
+  appId: '1:1039637490828:web:4e5b06004f7352a40a5fa9'
+};
+export const OWNER = 'ringo9204@gmail.com';
+
+function deepMerge(a, b) {
+  const o = Object.assign({}, a);
+  for (const [k, v] of Object.entries(b)) {
+    if (v && v.__del) delete o[k];
+    else if (v && typeof v === 'object' && !Array.isArray(v) && o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) o[k] = deepMerge(o[k], v);
+    else o[k] = v;
+  }
+  return o;
+}
+const clone = v => JSON.parse(JSON.stringify(v));
+
+// ---------- 메모리 (시험 · 시연) ----------
+function memStore(seed) {
+  const KEY = 'crm_mem_v1';
+  let db = {};
+  try { db = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { db = {}; }
+  if (!Object.keys(db).length && seed) db = clone(seed);
+  const subs = new Set();
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { } };
+  const fire = () => { persist(); for (const s of subs) s.run(); };
+  const colOf = p => p.split('/').slice(0, -1).join('/');
+  const docsIn = col => Object.keys(db).filter(k => colOf(k) === col).map(k => ({ id: k.split('/').pop(), data: clone(db[k]) }));
+  const match = (d, w) => w.every(([f, op, v]) => op === '==' ? d[f] === v : op === '>=' ? (d[f] ?? '') >= v : op === '<=' ? (d[f] ?? '') <= v : true);
+  let user = null; const authSubs = new Set();
+  return {
+    kind: 'mem',
+    onUser(cb) { authSubs.add(cb); setTimeout(() => cb(user), 0); },
+    async signIn() { user = { email: OWNER, name: '시험 계정' }; authSubs.forEach(f => f(user)); },
+    async signOut() { user = null; authSubs.forEach(f => f(user)); },
+    async isStaff() { return true; },
+    watchDoc(path, cb) { const s = { run: () => cb(db[path] ? clone(db[path]) : null) }; subs.add(s); setTimeout(s.run, 0); return () => subs.delete(s); },
+    watchCol(col, where, cb) { const s = { run: () => cb(docsIn(col).filter(d => match(d.data, where || []))) }; subs.add(s); setTimeout(s.run, 0); return () => subs.delete(s); },
+    async getDoc(path) { return db[path] ? clone(db[path]) : null; },
+    async getCol(col, where) { return docsIn(col).filter(d => match(d.data, where || [])); },
+    async set(path, data) { db[path] = clone(data); fire(); },
+    async merge(path, data) { db[path] = deepMerge(db[path] || {}, data); fire(); },
+    async del(path) { delete db[path]; fire(); },
+    async batch(ops) { for (const o of ops) { if (o.del) delete db[o.path]; else db[o.path] = clone(o.data); } fire(); },
+    reset() { db = seed ? clone(seed) : {}; fire(); }
+  };
+}
+
+// ---------- Firebase ----------
+async function fbStore() {
+  const [{ initializeApp }, A, F] = await Promise.all([
+    import(FB + 'firebase-app.js'), import(FB + 'firebase-auth.js'), import(FB + 'firebase-firestore.js')
+  ]);
+  const app = initializeApp(CONFIG);
+  const auth = A.getAuth(app);
+  let fs;
+  try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
+  catch (e) { fs = F.getFirestore(app); }
+  const ref = p => F.doc(fs, p);
+  const q = (col, where) => (where && where.length) ? F.query(F.collection(fs, col), ...where.map(w => F.where(...w))) : F.collection(fs, col);
+  const fix = o => { const r = {}; for (const [k, v] of Object.entries(o)) r[k] = (v && v.__del) ? F.deleteField() : (v && typeof v === 'object' && !Array.isArray(v)) ? fix(v) : v; return r; };
+  return {
+    kind: 'fb',
+    onUser(cb) { A.onAuthStateChanged(auth, u => cb(u ? { email: u.email, name: u.displayName || u.email, verified: u.emailVerified } : null)); },
+    async signIn() { await A.signInWithPopup(auth, new A.GoogleAuthProvider()); },
+    async signOut() { await A.signOut(auth); },
+    async isStaff(email) {
+      if (email === OWNER) return true;
+      try { const m = await F.getDoc(ref('members/' + email)); return m.exists() && (m.data().kind || '') !== 'stu'; } catch (e) { return false; }
+    },
+    watchDoc(path, cb, err) { return F.onSnapshot(ref(path), s => cb(s.exists() ? s.data() : null), err); },
+    watchCol(col, where, cb, err) { return F.onSnapshot(q(col, where), s => cb(s.docs.map(d => ({ id: d.id, data: d.data() }))), err); },
+    async getDoc(path) { const s = await F.getDoc(ref(path)); return s.exists() ? s.data() : null; },
+    async getCol(col, where) { const s = await F.getDocs(q(col, where)); return s.docs.map(d => ({ id: d.id, data: d.data() })); },
+    set: (path, data) => F.setDoc(ref(path), data),
+    merge: (path, data) => F.setDoc(ref(path), fix(data), { merge: true }),
+    del: path => F.deleteDoc(ref(path)),
+    async batch(ops) {
+      for (let i = 0; i < ops.length; i += 400) {
+        const b = F.writeBatch(fs);
+        for (const o of ops.slice(i, i + 400)) o.del ? b.delete(ref(o.path)) : b.set(ref(o.path), o.data);
+        await b.commit();
+      }
+    }
+  };
+}
+
+export async function openStore(seed) {
+  const mem = new URLSearchParams(location.search).has('mem');
+  return mem ? memStore(seed) : fbStore();
+}
