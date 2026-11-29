@@ -466,7 +466,7 @@ VIEWS.exams = () => {
 };
 
 let kbuf = '', kmode = 'in', kmsg = '', kpick = [];
-VIEWS.kiosk = () => `<div class="kiosk"><div class="row between"><a class="small" href="#today">← 나가기</a><span class="small">${md(today())} (${wd(today())})</span></div>
+VIEWS.kiosk = () => `<div class="kiosk"><div class="row between"><button class="btn sm ghost" data-act="kioskExit">← 나가기</button><span class="small">${md(today())} (${wd(today())})</span></div>
   <h1>등원 · 하원</h1><p class="small">보호자 휴대폰 뒷 4자리를 누르세요</p>
   <div class="seg" style="align-self:center"><button class="${kmode === 'in' ? 'on' : ''}" data-km="in">등원</button><button class="${kmode === 'out' ? 'on' : ''}" data-km="out">하원</button></div>
   <div class="disp">${kbuf.padEnd(4, '·')}</div>
@@ -487,6 +487,7 @@ VIEWS.settings = () => {
     <label class="f">풀윈터 (원)<input type="number" step="10000" data-meta="winter.풀윈터" value="${(m.winter || {})['풀윈터'] || 0}"></label>
     <label class="f">담당 선생님 (쉼표로)<input type="text" data-meta="teachers" value="${esc((m.teachers || []).join(', '))}"></label>
     <label class="f">결제 링크 (결제선생 · 카드 결제 주소)<input type="text" data-metat="payLink" value="${esc(m.payLink || '')}" placeholder="https://"></label>
+    <label class="f">출결 태블릿 나가기 번호 (4자리 · 비우면 바로 나감)<input type="text" inputmode="numeric" maxlength="4" data-metat="kioskPin" value="${esc(m.kioskPin || '')}"></label>
     <label class="f">계좌 안내<input type="text" data-metat="bankInfo" value="${esc(m.bankInfo || '')}" placeholder="은행 · 계좌번호 · 예금주"></label>
     <label class="f">공휴일 (YYYY-MM-DD 쉼표로)<input type="text" data-meta="holidays" value="${esc((m.holidays || []).join(', '))}"></label>
   </div></section>` : ''}`;
@@ -632,6 +633,13 @@ document.addEventListener('click', async e => {
   if (a === 'teacher') { S.teacher = D.v; return render(); }
   if (a === 'cmsTab') { S.cmsTab = D.v; return render(); }
   if (a === 'attScope') { S.attScope = D.v; return render(); }
+  if (a === 'kioskExit') {
+    const pin = (S.meta && S.meta.kioskPin) || '';
+    if (!pin) return go('today');
+    return dlg('태블릿 나가기', '<label class="f">나가기 번호 4자리<input type="password" inputmode="numeric" maxlength="4" id="kPin" autocomplete="off"></label>', '<button class="btn dark" type="submit">나가기</button>', null, () => {
+      if (fv('kPin') === pin) { $('#dlg').close(); go('today'); } else toast('번호가 달라요');
+    });
+  }
   if (D.receipt) { const [sid, m] = D.receipt.split('|'); return save(() => st.merge(`${B}/bills/${m}`, { rows: { [sid]: { receiptAt: today() } } }), '현금영수증 처리로 바꿨어요'); }
   if (D.review) return save(() => st.merge(`${B}/students/${D.review}`, { review: true }), '후기 받음으로 바꿨어요');
   if (D.todo) return save(() => st.merge(`${B}/todos/${D.todo}`, { done: true, doneAt: today() }), '끝냈어요');
@@ -764,6 +772,13 @@ document.addEventListener('submit', e => {
 async function importFile(f) {
   const msg = { set textContent(t) { S.importMsg = t; const el = $('#importMsg'); if (el) el.textContent = t; } }; msg.textContent = '읽는 중…';
   let J; try { J = JSON.parse(await f.text()); } catch (e) { msg.textContent = 'JSON 파일이 아니에요'; return; }
+  if (J.patch && J.patch.students) {
+    // 고치기 파일 — 적힌 칸만 바꾸고 나머지(직접 고친 내용)는 그대로
+    const ids = Object.keys(J.patch.students).filter(id => S.students[id]);
+    try { for (const id of ids) await st.merge(`${B}/students/${id}`, J.patch.students[id]); msg.textContent = `고쳤어요 · 학생 ${ids.length}명 (적힌 칸만)`; toast('고치기 끝'); }
+    catch (e) { console.error(e); msg.textContent = '쓰지 못했어요 · ' + (e.code || e.message || ''); }
+    return;
+  }
   if (!J.students || !J.meta) { msg.textContent = '영어발전소 가져오기 파일이 아니에요'; return; }
   const ops = [{ path: B, data: Object.assign({}, S.meta || {}, J.meta) }];
   for (const [id, s] of Object.entries(J.students)) ops.push({ path: `${B}/students/${id}`, data: s });
