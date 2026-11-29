@@ -284,7 +284,7 @@ function dashboard() {
     <div class="col" style="gap:8px"><span class="label">재원생</span><div><span class="big hl">${L.length}</span><span style="font-weight:700;color:var(--sub)"> 명</span></div>
       <div class="pills"><span class="pill">초등 ${lv.초등}</span><span class="pill">중등 ${lv.중등}</span><span class="pill">고등 ${lv.고등}</span></div>
       <div class="col" style="gap:0;margin-top:6px">${teachers().map(t => `<div class="mini"><span>${esc(t)}</span><b>${L.filter(s => s.teacher === t).length}명</b></div>`).join('')}
-      <div class="mini"><span>${+m.slice(5)}월 신규 · 퇴원</span><b>${joined} · ${left}</b></div>${bm ? `<div class="mini"><span>${ymLabel(bm)} 수강료 납부</span><b>${won(bpaid / 10000)}만 / ${won(btot / 10000)}만</b></div>` : ''}</div></div>
+      <div class="mini"><span>${+m.slice(5)}월 신규 · 퇴원</span><b>${joined} · ${left}</b></div>${bm && isAdmin() ? `<div class="mini"><span>${ymLabel(bm)} 수강료 납부</span><b>${won(bpaid / 10000)}만 / ${won(btot / 10000)}만</b></div>` : ''}</div></div>
     <div class="col" style="gap:6px"><span class="label">학년별</span>${keys.map(k => `<div class="gbar"><span>${k}</span><div class="bar"><i style="width:${Math.round(cnt[k] / max * 100)}%"></i></div><b>${cnt[k]}</b></div>`).join('')}</div>
     <div class="col" style="gap:6px"><span class="label">학교별</span><div class="col" style="gap:0">${Object.entries(sch).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `<div class="mini"><span>${esc(k)}</span><b>${n}명</b></div>`).join('')}</div></div>
   </div></section>`;
@@ -357,7 +357,7 @@ VIEWS.today = () => {
   <div class="kpis">
     <a class="kpi" href="#admin"><span class="k">행정 할 일</span><span class="v">${adminTasks().filter(t => t.urgent).reduce((a, t) => a + t.items.length, 0)}<small>건</small></span><span class="s">현금영수증 · 연락 · 보충</span></a>
     <a class="kpi" href="#att"><span class="k">오늘 출결</span><span class="v">${checked}<small>/ ${todays.length}</small></span><span class="s">${dayName}요일 수업 학생</span></a>
-    ${S.month > ym(today()) ? (() => { const v = Object.values(billRows(S.month)), p = v.filter(x => x.paid).length; return `<a class="kpi" href="#pay"><span class="k">${ymLabel(S.month)} 수강료 납부</span><span class="v">${p}<small>/ ${v.length}</small></span><span class="s">청구 ${won(v.reduce((a, x) => a + (x.total || 0), 0))}원</span></a>`; })()
+    ${isAdmin() && S.month > ym(today()) ? (() => { const v = Object.values(billRows(S.month)), p = v.filter(x => x.paid).length; return `<a class="kpi" href="#pay"><span class="k">${ymLabel(S.month)} 수강료 납부</span><span class="v">${p}<small>/ ${v.length}</small></span><span class="s">청구 ${won(v.reduce((a, x) => a + (x.total || 0), 0))}원</span></a>`; })()
       : `<a class="kpi ${unpaid.length ? 'bad' : ''}" href="#pay"><span class="k">${ymLabel(S.month)} 미납</span><span class="v">${unpaid.length}<small>명</small></span><span class="s">${won(unpaid.reduce((a, [, x]) => a + x.total, 0))}원</span></a>`}
     <a class="kpi" href="#inq"><span class="k">진행 중 문의</span><span class="v">${inqOpen.length}<small>건</small></span><span class="s">새 문의 ${inqOpen.filter(q => q.st === '새 문의').length}</span></a>
     <span class="kpi ${flagged.length ? 'bad' : ''}"><span class="k">먼저 볼 학생</span><span class="v">${flagged.length}<small>명</small></span><span class="s">신호 2개 이상</span></span>
@@ -382,8 +382,8 @@ VIEWS.students = () => {
   return head('학생', `재원 ${live().length}명 · 퇴원 ${all.length - live().length}명 · 줄을 누르면 학생 카드`, `<button class="btn dark" data-act="newStu">새 학생</button>`) + `
   <div class="row between"><div class="row">${teacherSeg()}<div class="seg">${['재원', '퇴원', '전체'].map(t => `<button data-act="stuTab" data-v="${t}" class="${S.stuTab === t ? 'on' : ''}">${t}</button>`).join('')}</div></div>
   <input type="search" id="q" placeholder="이름 · 학교 · 번호" value="${esc(S.q)}" style="min-width:220px"></div>
-  <section class="card" style="padding:8px 16px"><div class="scroll"><table class="stack"><thead><tr><th>학생</th><th>담당 · 요일</th><th>요금</th><th>신택스 · 단어</th><th class="r">${ymLabel(S.month)} 수강료</th><th>윈터</th></tr></thead><tbody>
-  ${L.map(s => { const b = bm[s.id]; return `<tr class="click" data-open="${s.id}"><td data-l="학생">${who(s)}${s.status !== '재원' ? ' <span class="pill p-red">퇴원</span>' : ''}</td><td data-l="담당">${esc(s.teacher || '-')} · ${dayStr(s) || '-'}</td><td data-l="요금">${esc(s.gcode || '-')}${s.famDisc ? ' <span class="pill p-info">가족</span>' : ''}</td><td data-l="신택스">${[s.syntax, s.vocab].filter(Boolean).map(esc).join(' · ') || '<span class="small">-</span>'}</td><td data-l="수강료" class="r num">${isAdmin() && b ? won(b.total) + (b.paid ? ' <span class="pill p-grn">납부</span>' : '') : '-'}</td><td data-l="윈터">${s.winter && s.winter.type ? `<span class="pill ${/하프|풀/.test(s.winter.type) ? 'p-grn' : s.winter.type === '결제대기' ? 'p-amb' : ''}">${esc(s.winter.type)}</span>` : '-'}</td></tr>`; }).join('') || '<tr><td colspan="6" class="empty">맞는 학생이 없어요</td></tr>'}
+  <section class="card" style="padding:8px 16px"><div class="scroll"><table class="stack"><thead><tr><th>학생</th><th>담당 · 요일</th><th>요금</th><th>신택스 · 단어</th>${isAdmin() ? `<th class="r">${ymLabel(S.month)} 수강료</th>` : ''}<th>윈터</th></tr></thead><tbody>
+  ${L.map(s => { const b = bm[s.id]; return `<tr class="click" data-open="${s.id}"><td data-l="학생">${who(s)}${s.status !== '재원' ? ' <span class="pill p-red">퇴원</span>' : ''}</td><td data-l="담당">${esc(s.teacher || '-')} · ${dayStr(s) || '-'}</td><td data-l="요금">${esc(s.gcode || '-')}${s.famDisc ? ' <span class="pill p-info">가족</span>' : ''}</td><td data-l="신택스">${[s.syntax, s.vocab].filter(Boolean).map(esc).join(' · ') || '<span class="small">-</span>'}</td>${isAdmin() ? '' : '<!--'}<td data-l="수강료" class="r num">${isAdmin() && b ? won(b.total) + (b.paid ? ' <span class="pill p-grn">납부</span>' : '') : '-'}</td>${isAdmin() ? '' : '-->'}<td data-l="윈터">${s.winter && s.winter.type ? `<span class="pill ${/하프|풀/.test(s.winter.type) ? 'p-grn' : s.winter.type === '결제대기' ? 'p-amb' : ''}">${esc(s.winter.type)}</span>` : '-'}</td></tr>`; }).join('') || '<tr><td colspan="6" class="empty">맞는 학생이 없어요</td></tr>'}
   </tbody></table></div></section>`;
 };
 
@@ -560,7 +560,7 @@ const monthEnd = m => shift(nextYm(m) + '-01', -1);
 const activeIn = (x, m) => (!x.joined || x.joined <= monthEnd(m)) && (!x.left || x.left >= m + '-01');
 function workHours(id, m) {
   let h = 0, open = 0;
-  Object.entries(S.work).filter(([d]) => d.startsWith(m)).forEach(([, w]) => { const i = (w.in || {})[id], o = (w.out || {})[id]; if (i && o && o > i) h += (o - i) / 3600e3; else if (i) open++; });
+  Object.entries(S.work).filter(([d]) => d.startsWith(m)).forEach(([d, w]) => { const i = (w.in || {})[id], o = (w.out || {})[id]; if (i && o && o > i) h += (o - i) / 3600e3; else if (i && d < today()) open++; });
   return { h: Math.round(h * 2) / 2, open };
 }
 function payCalc(id, m) {
@@ -580,7 +580,7 @@ function payCalc(id, m) {
 function severance(id) {
   const x = S.staff[id] || {}, y = S.staffPay[id] || {};
   if (!(y.employ || '').startsWith('근로') || !x.joined) return null;
-  const days = ago(x.joined); if (days === null || days < 365) return { days, amt: 0 };
+  const days = ago(x.joined); if (days === null || days < 0) return null; if (days < 365) return { days, amt: 0 };
   const ms = Object.keys(S.payroll).filter(k => S.payroll[k].closed && S.payroll[k].rows && S.payroll[k].rows[id] && S.payroll[k].rows[id].gross).sort().slice(-3);
   const avg = ms.length ? ms.reduce((a, k) => a + S.payroll[k].rows[id].gross, 0) / ms.length : (+y.base || 0);
   return { days, amt: floor10(avg * days / 365), avg, n: ms.length };
@@ -630,7 +630,7 @@ function staffDlg(id) {
   const x = id ? S.staff[id] : { role: 'teacher' }, y = (id && S.staffPay[id]) || { employ: EMPLOY[0] };
   if (id && !x) return toast('직원 정보가 없어졌어요');
   dlg(id ? `직원 · ${esc(x.name)}` : '직원 추가', `<div class="grid g2">
-    <label class="f">이름<input type="text" id="sfName" value="${esc(x.name || '')}"></label><label class="f">Google 계정<input type="text" id="sfEmail" value="${esc(x.email || '')}" placeholder="예: name@gmail.com"></label>
+    <label class="f">이름<input type="text" id="sfName" value="${esc(x.name || '')}"></label><label class="f">Google 계정${id && id === x.email ? ' <span class="small">바꾸려면 새로 추가</span>' : ''}<input type="text" id="sfEmail" value="${esc(x.email || '')}" placeholder="예: name@gmail.com" ${id && id === x.email ? 'readonly' : ''}></label>
     <label class="f">역할<select id="sfRole">${Object.entries(ROLES).map(([k, t]) => `<option value="${k}" ${x.role === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label class="f">직급<input type="text" id="sfTitle" value="${esc(x.title || '')}" placeholder="예: 원장 · 부원장 · 강사 · 조교"></label>
     <label class="f">맡은 반 (선생님 이름)<select id="sfTeacher"><option value="">없음</option>${optList(teachers(), x.teacherName)}</select></label><label class="f">출퇴근 번호 (4자리)<input type="text" id="sfCode" inputmode="numeric" maxlength="4" value="${esc(x.code || '')}"></label>
     <label class="f">고용 형태<select id="sfEmploy">${optList(EMPLOY, y.employ)}</select></label><label class="f">월 기본급 (원)<input type="number" step="10000" min="0" id="sfBase" value="${esc(y.base || '')}"></label>
