@@ -61,14 +61,15 @@ function memStore(seed) {
 }
 
 // ---------- Firebase ----------
-async function fbStore() {
+// pub = 공개 화면(form.html) — 로그인 모듈을 아예 안 붙여서 직원이 로그인한 브라우저에서도 로그인 없는 사람과 똑같이 동작
+async function fbStore(pub) {
   const [{ initializeApp }, A, F] = await Promise.all([
-    import(FB + 'firebase-app.js'), import(FB + 'firebase-auth.js'), import(FB + 'firebase-firestore.js')
+    import(FB + 'firebase-app.js'), pub ? null : import(FB + 'firebase-auth.js'), import(FB + 'firebase-firestore.js')
   ]);
-  const app = initializeApp(CONFIG);
-  const auth = A.getAuth(app);
+  const app = initializeApp(CONFIG, pub ? 'pub' : undefined);
+  const auth = pub ? null : A.getAuth(app);
   let fs;
-  try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
+  try { fs = pub ? F.getFirestore(app) : F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
   catch (e) { fs = F.getFirestore(app); }
   const ref = p => F.doc(fs, p);
   const q = (col, where) => (where && where.length) ? F.query(F.collection(fs, col), ...where.map(w => F.where(...w))) : F.collection(fs, col);
@@ -100,7 +101,7 @@ async function fbStore() {
   };
 }
 
-export async function openStore(seed) {
+export async function openStore(seed, pub = false) {
   const mem = new URLSearchParams(location.search).has('mem');
-  return mem ? memStore(seed) : fbStore();
+  return mem ? memStore(seed) : fbStore(pub);
 }

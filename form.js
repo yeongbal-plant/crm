@@ -16,7 +16,7 @@ const logo = `<header><img src="logo.svg" alt="영어발전소"><span class="sma
 
 let st;
 (async () => {
-  st = await openStore(null);
+  st = await openStore(null, true);
   window.addEventListener('hashchange', route);
   route();
 })();
