@@ -67,7 +67,7 @@ async function studentPage(tok) {
   const vids = (s.contents || []).filter(c => ytId(c.url));
   const links = (s.contents || []).filter(c => !ytId(c.url));
   $('#pub').innerHTML = logo + `
-  <section class="hero"><h1>${esc(s.name)} 학생</h1><p>${esc(s.school || '')} ${esc(s.grade || '')} · ${esc(s.teacher || '')} 선생님 · ${esc((s.days || []).join('·'))} 수업</p><p class="small" style="color:#AEB3BB">${md(s.updated)} 기준</p></section>
+  <section class="hero"><h1>${esc(s.name)} 학생</h1><p>${esc(s.sg || ((s.school || '') + ' ' + (s.grade || '')))} · ${esc(s.teacher || '')} 선생님 · ${esc((s.days || []).join('·'))} 수업</p><p class="small" style="color:#AEB3BB">${md(s.updated)} 기준</p></section>
   <section class="card col"><h2>톡 <span class="small">선생님께 바로 · 답장은 여기로 와요</span></h2>
     ${s.room ? `<div class="col" style="gap:6px"><b class="small">${esc(s.teacher || '')} 반 공지</b><div class="msgs" id="roomBox" style="max-height:220px"></div></div>` : ''}
     <div class="msgs" id="talkBox"></div>
