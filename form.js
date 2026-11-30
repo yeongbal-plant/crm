@@ -133,6 +133,6 @@ function track(el, c, P) {
   let sec = 0, last = null, maxRate = 1, skips = 0, timer = null, sent = 0;
   const p = new YT.Player(el, { videoId: ytId(c.url), playerVars: { rel: 0, modestbranding: 1, playsinline: 1 }, events: { onStateChange: ev => {
     if (ev.data === YT.PlayerState.PLAYING) { last = p.getCurrentTime(); clearInterval(timer); timer = setInterval(() => { const t = p.getCurrentTime(), r = p.getPlaybackRate(); maxRate = Math.max(maxRate, r); if (t - last > 3 * r + 2) skips++; else if (t > last) sec += t - last; last = t; }, 1000); }
-    else { clearInterval(timer); if ((ev.data === YT.PlayerState.PAUSED || ev.data === YT.PlayerState.ENDED) && sec - sent >= 5) { sent = sec; st.set(`${P}/${rid()}`, { type: 'watch', cid: c.id || '', title: c.title || '', sec: Math.round(sec), dur: Math.round(p.getDuration() || 0), maxRate, skips, ended: ev.data === YT.PlayerState.ENDED, at: Date.now() }).catch(() => { }); } }
+    else { clearInterval(timer); if ((ev.data === YT.PlayerState.PAUSED || ev.data === YT.PlayerState.ENDED) && sec - sent >= 5) { sent = sec; st.set(`${P}/${rid()}`, { type: 'watch', cid: String(c.id || '').slice(0, 40), title: String(c.title || '').slice(0, 120), sec: Math.round(sec), dur: Math.round(p.getDuration() || 0), maxRate, skips, ended: ev.data === YT.PlayerState.ENDED, at: Date.now() }).catch(() => { }); } }
   } } });
 }
