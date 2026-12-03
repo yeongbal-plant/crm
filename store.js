@@ -55,7 +55,7 @@ function memStore(seed) {
     async set(path, data) { db[path] = clone(stamp(data)); fire(); },
     async merge(path, data) { db[path] = deepMerge(db[path] || {}, stamp(data)); fire(); },
     async del(path) { delete db[path]; fire(); },
-    async batch(ops) { for (const o of ops) { if (o.del) delete db[o.path]; else db[o.path] = clone(o.data); } fire(); },
+    async batch(ops) { for (const o of ops) { if (o.del) delete db[o.path]; else db[o.path] = o.merge ? deepMerge(db[o.path] || {}, clone(o.data)) : clone(o.data); } fire(); },
     reset() { db = seed ? clone(seed) : {}; fire(); }
   };
 }
@@ -91,10 +91,11 @@ async function fbStore(pub) {
     set: (path, data) => F.setDoc(ref(path), stamp(data)),
     merge: (path, data) => F.setDoc(ref(path), fix(stamp(data)), { merge: true }),
     del: path => F.deleteDoc(ref(path)),
+    // ops: { path, data } 통째로 · { path, data, merge: true } 칸만 · { path, del: true } 지움 — 400개씩 나눠 씀
     async batch(ops) {
       for (let i = 0; i < ops.length; i += 400) {
         const b = F.writeBatch(fs);
-        for (const o of ops.slice(i, i + 400)) o.del ? b.delete(ref(o.path)) : b.set(ref(o.path), o.data);
+        for (const o of ops.slice(i, i + 400)) o.del ? b.delete(ref(o.path)) : o.merge ? b.set(ref(o.path), fix(o.data), { merge: true }) : b.set(ref(o.path), o.data);
         await b.commit();
       }
     }

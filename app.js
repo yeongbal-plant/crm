@@ -116,6 +116,7 @@ const ICO = {
   staff: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.8 3.6-5.8 7-5.8s6.2 2 7 5.8"/><path d="M15.5 13.5 12 17l-3.5-3.5"/>',
   me: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="11" r="2"/><path d="M6.5 16c.5-1.5 1.4-2.2 2.5-2.2s2 .7 2.5 2.2M14 10h4M14 13.5h3"/>',
   naesin: '<path d="M6 3.5h9l3.5 3.5V20a.5.5 0 0 1-.5.5H6a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5z"/><path d="m8.5 12 2 2 4-4.5M8.5 17.5h7"/>',
+  check: '<path d="M12 3.5 4.5 6.5v5.2c0 4.4 3.2 7.6 7.5 8.8 4.3-1.2 7.5-4.4 7.5-8.8V6.5z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.6"/>',
   week: '<rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/><path d="M3.5 9.5h17M8 14h3M8 17h6"/>',
   admin: '<path d="M9 5h10M9 12h10M9 19h10"/><path d="m3.5 5 1 1 2-2M3.5 12l1 1 2-2M3.5 19l1 1 2-2"/>',
   lms: '<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>',
@@ -175,7 +176,7 @@ function nav() {
     [null, [['today', '오늘'], ['dash', '대시보드']]],
     ['학생', [['students', '학생'], ['att', '출결'], ['journal', '수업일지 · 숙제'], ['lms', 'TEST · 단어'], ['cms', '자료실'], ['talk', '톡', talkUnread()]]],
     ['상담 · 등록', [['inq', '문의 · 상담', newInq], ['exit', '퇴원']]],
-    ['운영', [['week', '주간 리포트'], ['admin', '행정', adminTasks().filter(t => t.urgent).reduce((a, t) => a + t.items.length, 0)], ['pay', '수강료 · 결제', unpaid], ['winter', '윈터스쿨'], ['staff', '직원 · 급여'], ['me', '내 근무 · 급여']]],
+    ['운영', [['week', '주간 리포트'], ['check', '자료 점검', dataChecks().filter(c => c.lv === 'red').reduce((a, c) => a + c.L.length, 0) + (bkAge() === null || bkAge() > 7 ? 1 : 0)], ['admin', '행정', adminTasks().filter(t => t.urgent).reduce((a, t) => a + t.items.length, 0)], ['pay', '수강료 · 결제', unpaid], ['winter', '윈터스쿨'], ['staff', '직원 · 급여'], ['me', '내 근무 · 급여']]],
     ['학교', [['exams', '시험 · 방학'], ['naesin', '내신 채점']]],
     ['서비스', [['plant', 'PLAN·T'], ['kiosk', '출결 태블릿']]]
   ];
@@ -689,6 +690,39 @@ VIEWS.exams = () => {
   </tbody></table></div></section>`;
 };
 
+// ---------- 자료 점검 (운영진) — 신호 · 수강료 · 출결이 틀어지게 만드는 빈칸 · 겹침을 한곳에 ----------
+const PHONE = /^01[016789]-?\d{3,4}-?\d{4}$/;
+function dataChecks() {
+  if (!isAdmin() || !S.ready.students) return [];
+  const L = live().sort(sortName), T = teachers(), base = (S.meta && S.meta.base) || {}, out = [];
+  const dup = (key) => { const m = {}; L.forEach(s => { const k = key(s); if (k) (m[k] = m[k] || []).push(s); }); return Object.values(m).filter(a => a.length > 1).flat(); };
+  const add = (k, t, why, lv, rows) => { if (rows.length) out.push({ k, t, why, lv, L: rows }); };
+  add('teacher', '담당 선생님 없음 · 명단에 없는 담당', '선생님별 출결 · 수업일지 · 주간 리포트에서 빠짐', 'red', L.filter(s => !s.teacher || !T.includes(s.teacher)).map(s => [s, s.teacher ? `「${s.teacher}」` : '비어 있음']));
+  add('days', '수업 요일 없음', '출결 명단에 안 뜨고 수강료 수업 횟수가 0회로 계산됨', 'red', L.filter(s => !(s.days || []).length).map(s => [s, '요일 없음']));
+  add('gcode', '요금 구분 없음 · 없는 구분', '수강료가 0원으로 계산됨', 'red', L.filter(s => !s.gcode || !base[s.gcode]).map(s => [s, s.gcode ? `「${s.gcode}」 요금 없음` : '비어 있음']));
+  add('no', '출결번호 없음 · 겹침', '출결 태블릿에서 번호로 못 찾거나 다른 학생이 찍힘', 'red', [...L.filter(s => !s.no).map(s => [s, '번호 없음']), ...dup(s => s.no && String(s.no)).map(s => [s, `${s.no} 겹침`])]);
+  add('phone', '보호자 휴대폰 없음 · 모양 다름', '결석 · 수강료 안내 문구를 보낼 곳이 없음', 'amb', L.filter(s => !PHONE.test(String(s.parentPhone || '').trim())).map(s => [s, s.parentPhone ? `「${s.parentPhone}」` : '비어 있음']));
+  add('name', '같은 이름 재원생', '두 번 등록된 학생인지 확인', 'amb', dup(s => s.name).map(s => [s, `${s.school || ''} ${s.grade || ''}`.trim() || '학교 · 학년 없음']));
+  add('grade', '학교 · 학년 빈칸', '학년별 · 학교별 통계와 시험 범위 · 내신 채점 대상에서 빠짐', 'info', L.filter(s => !s.school || !/[초중고]\s*\d/.test(String(s.grade || ''))).map(s => [s, [!s.school && '학교 없음', !/[초중고]\s*\d/.test(String(s.grade || '')) && `학년 「${s.grade || ''}」`].filter(Boolean).join(' · ')]));
+  add('consult', '상담 기록 없음', '「상담 30일」 신호가 날짜 없이 계속 뜸', 'info', L.filter(s => !s.lastConsult).map(s => [s, '없음']));
+  add('link', '학부모 링크 없음', '주간 리포트 · 숙제 · 내신 채점을 학부모가 못 봄', 'info', L.filter(s => !s.shareTok).map(s => [s, '없음']));
+  const SF = Object.entries(S.staff).filter(([, x]) => !x.left || x.left > today());
+  add('staff', '직원 — 로그인 메일 · 급여 조건 없음', '메일이 없으면 접속이 안 되고, 급여 조건이 없으면 명세서가 0원', 'amb', SF.filter(([id, x]) => !x.email || !S.staffPay[id]).map(([id, x]) => [{ id: '', name: x.name || '(이름 없음)', staff: true }, [!x.email && '메일 없음', !S.staffPay[id] && '급여 조건 없음'].filter(Boolean).join(' · ')]));
+  return out;
+}
+VIEWS.check = () => {
+  if (!isAdmin()) return head('자료 점검', '운영진 계정만 볼 수 있어요');
+  const C = dataChecks(), sum = lv => C.filter(c => c.lv === lv).reduce((a, c) => a + c.L.length, 0), d = bkAge();
+  const LV = { red: ['바로 고칠 것', 'p-red'], amb: ['확인할 것', 'p-amb'], info: ['참고', 'p-info'] };
+  return head('자료 점검', `재원 ${live().length}명 기준 · 이름을 누르면 학생 카드가 열리고, 카드 위 「정보 고치기」에서 바로 고칠 수 있어요`) + `
+  <div class="kpis"><span class="kpi"><span class="k">바로 고칠 것</span><span class="v">${sum('red')}<small>건</small></span></span><span class="kpi"><span class="k">확인할 것</span><span class="v">${sum('amb')}<small>건</small></span></span><span class="kpi"><span class="k">참고</span><span class="v">${sum('info')}<small>건</small></span></span><span class="kpi"><span class="k">마지막 백업</span><span class="v">${d === null ? '없음' : d ? d + '<small>일 전</small>' : '오늘'}</span></span></div>
+  ${d === null || d > 7 ? `<section class="card row between" style="flex-wrap:wrap;gap:8px"><span><b>백업을 ${d === null ? '받은 적이 없어요' : d + '일 동안 안 받았어요'}</b> <span class="small">· 잘못 지우거나 덮어써도 되돌릴 파일이 없어요</span></span><a class="btn dark sm" href="#settings">설정 › 백업으로</a></section>` : ''}
+  ${C.length ? ['red', 'amb', 'info'].flatMap(lv => C.filter(c => c.lv === lv)).map(c => { const rows = `<div class="list">${c.L.slice(0, 40).map(([s, x]) => s.staff ? `<div><span><b>${esc(s.name)}</b></span><span class="small">${esc(x)}</span></div>` : `<div class="click" data-open="${esc(s.id)}">${who(s)}<span class="small">${esc(x)}</span></div>`).join('')}${c.L.length > 40 ? `<p class="small">외 ${c.L.length - 40}명</p>` : ''}</div>`;
+    return c.lv === 'info' ? `<details class="card col"><summary class="row between" style="cursor:pointer"><b>${esc(c.t)}</b><span class="pill ${LV[c.lv][1]}">${LV[c.lv][0]} ${c.L.length}</span></summary><p class="note">${esc(c.why)}</p>${rows}</details>`
+      : `<section class="card col"><div class="row between"><h2>${esc(c.t)} <span class="pill ${LV[c.lv][1]}">${LV[c.lv][0]} ${c.L.length}</span></h2></div><p class="note">${esc(c.why)}</p>${rows}</section>`; }).join('')
+    : '<section class="card"><p class="empty">걸린 것이 없어요 · 자료가 깨끗해요</p></section>'}`;
+};
+
 // ---------- 내신 채점 — 문항표 올림 → 학생 링크에서 답 · 틀린 이유 → 분석지 ----------
 const NX_EX = '1 어휘 3 3.5 본문 1과\n2 어법 5 4 본문 2과\n3 빈칸 2 4.5 부교재 3강\n서답1 영작 - 5 본문 3과 조건 영작';
 const nxText = items => (items || []).map(it => [it.no, it.type, it.sub ? '-' : it.ans, it.pt, it.src].filter(x => x !== '' && x != null).join(' ')).join('\n');
@@ -749,12 +783,15 @@ VIEWS.kiosk = () => `<div class="kiosk"><div class="row between"><button class="
     : `<div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '지움', 0, '확인'].map(k => `<button data-k="${k}">${k}</button>`).join('')}</div>`}
   ${kmsg}</div>`;
 
+function bkBadge() { const d = bkAge(), b = S.meta && S.meta.lastBackup; return d === null ? '<span class="pill p-red">받은 적 없음</span>' : `<span class="pill ${d > 7 ? 'p-red' : d > 3 ? 'p-amb' : 'p-grn'}">마지막 ${d ? d + '일 전' : '오늘'} · ${esc((b.by || '').split('@')[0])} · 문서 ${b.n}개</span>`; }
 VIEWS.settings = () => {
   if (!isAdmin()) return head('설정', '운영진 계정만 볼 수 있어요');
   const m = S.meta || {};
   return head('설정 · 가져오기', '요금 · 공휴일 · 선생님 · 자료 가져오기') + `
-  ${isOwner() ? `<section class="card col"><h2>자료 가져오기</h2><p class="note">영어발전소 시트에서 만든 가져오기 파일(JSON)을 고르면 학생 · 기록 · 상담 · 수강료 · 시험 일정이 한 번에 들어갑니다. 같은 번호의 학생은 덮어씁니다. 이미 쓰던 출결 · 수업일지는 그대로 둡니다.</p>
+  ${isOwner() ? `<section class="card col"><h2>자료 가져오기</h2><p class="note">영어발전소 시트에서 만든 가져오기 파일(JSON)을 고르면 학생 · 기록 · 상담 · 수강료 · 시험 일정이 한 번에 들어갑니다. 이미 있는 학생 · 상담은 덮어쓰지 않고 빈 칸만 채웁니다. 백업 파일을 고르면 그 시점으로 되돌립니다. 둘 다 시작 전에 지금 자료를 백업 파일로 먼저 받습니다.</p>
   <div class="row"><label class="btn" style="position:relative">가져오기 파일(JSON) 고르기<input type="file" id="importFile" accept=".json,application/json" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></label><b id="importMsg">${esc(S.importMsg || '')}</b></div></section>` : ''}
+  <section class="card col"><div class="row between"><h2>백업</h2>${bkBadge()}</div><p class="note">무료 요금제라 자동 백업이 없어요 · 학생 · 출결 · 수업일지 · 수강료 · 급여 · 톡까지 전부 한 파일로 받아요 · 한 주에 한 번 받아 원장 컴퓨터 · 개인 드라이브에 보관해 주세요 (학생 연락처 · 급여가 다 들어 있어 공유 폴더 · 단톡방에 올리지 않기) · 되돌릴 때는 위 「자료 가져오기」에서 그 파일을 고르면 돼요</p>
+  <div class="row"><button class="btn dark" data-act="backup">전체 백업 받기</button><b id="bkMsg">${esc(S.bkMsg || '')}</b></div></section>
   ${S.meta ? `<section class="card col"><h2>기본값</h2><div class="grid g2">
     ${Object.entries(m.base || {}).map(([k, v]) => `<label class="f">${esc(k)} 월 8회 요금<input type="number" step="1000" data-meta="base.${esc(k)}" value="${esc(v)}"></label>`).join('')}
     <label class="f">가족 할인 (원)<input type="number" step="1000" data-meta="famDisc" value="${esc(m.famDisc || 0)}"></label>
@@ -931,8 +968,14 @@ async function staffPunch(x) {
 }
 
 // ---------- 저장 ----------
-function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2200); }
-async function save(fn, ok) { try { await fn(); if (ok) toast(ok); } catch (e) { console.error(e); toast('저장하지 못했어요 · 인터넷과 로그인 상태를 확인해 주세요'); } }
+function toast(t, ms = 2200) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, ms); }
+// 저장 — 성공하면 true · 실패하면 까닭별 안내 뒤 false (뒤따르는 동작은 이 값을 보고 멈춤)
+// 인터넷이 끊겼을 때는 이 기기에 먼저 저장되고 연결되면 저절로 올라감(Firestore 기기 저장) — 기다리지 않음
+const errMsg = e => { const c = (e && e.code) || ''; if (c === 'unavailable') return '인터넷이 끊겨 저장하지 못했어요 · 연결되면 다시 해 주세요'; if (c === 'permission-denied') return '이 계정은 여기 저장할 권한이 없어요 · 운영진에게 말해 주세요'; if (c === 'unauthenticated') return '로그인이 풀렸어요 · 다시 로그인해 주세요'; return '저장하지 못했어요' + (c ? ` (${c})` : '') + ' · 다시 해 보고 안 되면 운영진에게 말해 주세요'; };
+async function save(fn, ok) {
+  if (st.kind === 'fb' && !navigator.onLine) { fn().catch(e => { console.error(e); toast(errMsg(e), 5000); }); toast('인터넷이 끊겨 이 기기에 먼저 저장했어요 · 연결되면 저절로 올라가요', 4000); return true; }
+  try { await fn(); if (ok) toast(ok); return true; } catch (e) { console.error(e); toast(errMsg(e), 5000); return false; }
+}
 const by = () => (S.user && S.user.name) || '';
 function addEvent(sid, t, x, d = today()) { const id = newId('e'); return st.set(`${B}/events/${id}`, { sid, t, x, d, by: by(), at: Date.now() }).then(() => id); }
 async function copy(t) {
@@ -1088,17 +1131,18 @@ document.addEventListener('click', async e => {
   if (a === 'teacher') { S.teacher = D.v; return render(); }
   if (a === 'lmsMode') { S.lmsMode = D.v; return render(); }
   if (a === 'progTab') { S.progTab = D.v; return render(); }
+  if (a === 'backup') { if (!isAdmin()) return; if (S.bkBusy) return; S.bkBusy = true; return backupNow().catch(e => { console.error(e); S.bkMsg = '받지 못했어요 · ' + (e.code || e.message || ''); const el = $('#bkMsg'); if (el) el.textContent = S.bkMsg; }).finally(() => { S.bkBusy = false; render(); }); }
   if (a === 'nxNew') { S.nxEdit = null; S.nxDraft = null; return render(); }
   if (a === 'nxEdit') { S.nxEdit = D.v; S.nxDraft = null; render(); return window.scrollTo(0, 0); }
   if (a === 'nxRes') return nxLoad(D.v);
-  if (a === 'nxOpen') { const x = S.nexam[D.v]; if (!x) return; return save(() => st.merge(`${B}/nexam/${x.id}`, { open: !x.open }), x.open ? '닫았어요 · 학생 링크에서 빠져요' : '열었어요 · 대상 학생 링크에 나와요').then(() => setTimeout(() => syncShare(nxTargets(x).map(y => y.id)), 300)); }
+  if (a === 'nxOpen') { const x = S.nexam[D.v]; if (!x) return; return save(() => st.merge(`${B}/nexam/${x.id}`, { open: !x.open }), x.open ? '닫았어요 · 학생 링크에서 빠져요' : '열었어요 · 대상 학생 링크에 나와요').then(ok => ok && setTimeout(() => syncShare(nxTargets(x).map(y => y.id)), 300)); }
   if (a === 'nxSave') {
     const f = S.nxDraft || {}, P = parseItems(f.items), school = (f.school || '').trim(), grade = (f.grade || '').trim(), title = (f.title || '').trim();
     if (!school || !grade || !title) return toast('학교 · 학년 · 시험 이름을 넣어 주세요');
     if (!P.items.length || P.bad.length || P.dup.length) return toast(!P.items.length ? '문항표를 넣어 주세요' : P.bad.length ? `${P.bad[0]}번째 줄을 못 읽었어요 · 「번호 유형 정답 배점」` : '문항 번호가 겹쳐요');
     if (P.items.length > 60) return toast('문항은 60개까지예요');
     const id = S.nxEdit || newId('nx'), old = S.nexam[id];
-    return save(() => st.set(`${B}/nexam/${id}`, { school: school.slice(0, 20), grade: grade.slice(0, 4), title: title.slice(0, 30), d: f.d || '', note: (f.note || '').slice(0, 600), items: P.items, open: !!(old && old.open), by: S.user.email, at: Date.now() }), old ? '고쳤어요' : '저장했어요 · 「열기」를 누르면 학생 링크에 나와요').then(() => { S.nxEdit = id; S.nxDraft = null; if (old && old.open) setTimeout(() => syncShare(nxTargets(old).map(y => y.id)), 300); render(); });
+    return save(() => st.set(`${B}/nexam/${id}`, { school: school.slice(0, 20), grade: grade.slice(0, 4), title: title.slice(0, 30), d: f.d || '', note: (f.note || '').slice(0, 600), items: P.items, open: !!(old && old.open), by: S.user.email, at: Date.now() }), old ? '고쳤어요' : '저장했어요 · 「열기」를 누르면 학생 링크에 나와요').then(ok => { if (!ok) return; S.nxEdit = id; S.nxDraft = null; if (old && old.open) setTimeout(() => syncShare(nxTargets(old).map(y => y.id)), 300); render(); });
   }
   if (a === 'weekMove') { S.weekOf = +D.v ? shift(S.weekOf, +D.v) : today(); return render(); }
   if (a === 'photo') return photoDlg(+D.v);
@@ -1278,7 +1322,7 @@ document.addEventListener('change', e => {
     if (D.metat === 'rtPass' && v.length > 1000) { t.value = v.slice(0, 1000); return toast('통과 기준은 1,000자까지예요'); }
     if (D.metat === 'kioskPin' && v && !/^\d{4}$/.test(v)) { t.value = (S.meta && S.meta.kioskPin) || ''; return toast('나가기 번호는 숫자 4자리예요'); }
     if (D.metat === 'payLink' && v && !/^https:\/\//i.test(v)) { t.value = (S.meta && S.meta.payLink) || ''; return toast('결제 링크는 https:// 로 시작해야 해요'); }
-    return save(() => st.merge(B, { [D.metat]: v }), '저장했어요').then(() => { if (D.metat === 'winterPlan') setTimeout(() => syncShare(live().filter(x => nxOpen(x).length).map(x => x.id)), 300); });
+    return save(() => st.merge(B, { [D.metat]: v }), '저장했어요').then(ok => { if (ok && D.metat === 'winterPlan') setTimeout(() => syncShare(live().filter(x => nxOpen(x).length).map(x => x.id)), 300); });
   }
 });
 document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.nx) { (S.nxDraft || (S.nxDraft = {}))[e.target.dataset.nx] = e.target.value; if (e.target.dataset.nx === 'items') { const p = $('#nxPrev'); if (p) p.innerHTML = nxPrev(parseItems(e.target.value)); } return; } if (e.target.id === 'q') { S.q = e.target.value; clearTimeout(S.qt); S.qt = setTimeout(() => { const pos = e.target.selectionStart; draw(); const q = $('#q'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } }, 150); } });
@@ -1289,7 +1333,7 @@ document.addEventListener('submit', e => {
     const path = sel.startsWith('r:') ? `${B}/room/${((S.meta && S.meta.rooms) || {})[sel.slice(2)]}/msgs/${newId('m')}` : (() => { const x = S.students[sel.slice(2)]; return x && x.shareTok ? `${B}/share/${x.shareTok}/talk/${newId('m')}` : ''; })();
     if (!path || path.includes('/undefined/')) return toast('방이 없어졌어요');
     $('#tkText').value = '';
-    return save(() => st.set(path, msg)).then(() => { talkMarkRead(); setTimeout(() => { const m = $('.msgs'); if (m) m.scrollTop = m.scrollHeight; }, 80); });
+    return save(() => st.set(path, msg)).then(ok => { if (!ok) { const el = $('#tkText'); if (el && !el.value) el.value = text; return; } talkMarkRead(); setTimeout(() => { const m = $('.msgs'); if (m) m.scrollTop = m.scrollHeight; }, 80); });
   }
   if (e.target.id === 'todoForm') { e.preventDefault(); const text = fv('tdText'); if (!text) return; const id = newId('t'); save(() => st.set(`${B}/todos/${id}`, { id, text: text.slice(0, 200), due: fv('tdDue'), sid: fv('tdSid'), who: fv('tdWho'), done: false, at: Date.now(), d: today(), by: by() }), '적었어요'); $('#tdText').value = ''; return; }
   if (e.target.id !== 'evForm') return; e.preventDefault();
@@ -1302,9 +1346,46 @@ document.addEventListener('submit', e => {
   $('#evX').value = '';
 });
 
+// ---------- 백업 · 되돌리기 · 가져오기 ----------
+// 무료 요금제라 자동 백업이 없음 — 원장 화면에서 전체를 파일로 받고, 그 파일로 되돌림
+const BK_COLS = ['students', 'events', 'inq', 'att', 'journal', 'bills', 'tests', 'todos', 'nexam', 'contents', 'staff', 'staffPay', 'payroll', 'payslips', 'work', 'logins', 'inbox', 'talkRead', 'share', 'room'];
+const BK_SUB = { share: ['in', 'talk'], room: ['msgs'] };
+async function backupAll(say = () => { }) {
+  const docs = {}, meta = await st.getDoc(B); if (meta) docs[B] = meta;
+  for (const c of BK_COLS) {
+    say(`${c} 읽는 중…`);
+    const L = await st.getCol(`${B}/${c}`);
+    for (const d of L) {
+      docs[`${B}/${c}/${d.id}`] = d.data;
+      for (const sub of BK_SUB[c] || []) (await st.getCol(`${B}/${c}/${d.id}/${sub}`)).forEach(x => docs[`${B}/${c}/${d.id}/${sub}/${x.id}`] = x.data);
+    }
+  }
+  return { backup: B, v: 1, at: Date.now(), by: (S.user && S.user.email) || '', n: Object.keys(docs).length, docs };
+}
+function saveFile(obj, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type: 'application/json' })); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+const hhmm = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0'); };
+// 받기 — 끝나면 마지막 백업 시각을 기본값에 남김(설정 · 자료 점검에 보임)
+async function backupNow(why = '직접') {
+  const el = $('#bkMsg'), say = t => { S.bkMsg = t; if (el) el.textContent = t; };
+  const J = await backupAll(say);
+  saveFile(J, `영발_백업_${today()}_${hhmm()}.json`);
+  await st.merge(B, { lastBackup: { at: J.at, by: J.by, n: J.n, why } });
+  say(`받았어요 · 문서 ${J.n}개 · 내려받기 폴더를 확인해 주세요`);
+  return J;
+}
+const bkAge = () => { const b = S.meta && S.meta.lastBackup; return b && b.at ? Math.floor((Date.now() - b.at) / 864e5) : null; };
+const pathOk = p => typeof p === 'string' && (p === B || (p.startsWith(B + '/') && p.split('/').length % 2 === 0 && p.split('/').every(okId)));
+// 이미 있는 문서는 파일이 빈 칸만 채움 — 도구에서 고친 내용(퇴원 · 링크 · 상담 상태 · 요금 등)은 그대로
+const isEmpty = v => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
+const fillOnly = (cur, f) => { const o = {}; for (const [k, v] of Object.entries(f || {})) if (isEmpty(cur[k]) && !isEmpty(v)) o[k] = v; return o; };
+
 async function importFile(f) {
   const msg = { set textContent(t) { S.importMsg = t; const el = $('#importMsg'); if (el) el.textContent = t; } }; msg.textContent = '읽는 중…';
   let J; try { J = JSON.parse(await f.text()); } catch (e) { msg.textContent = 'JSON 파일이 아니에요'; return; }
+  if (J && J.backup) return restoreFile(J, msg);
   if (J.patch && J.patch.students) {
     // 고치기 파일 — 적힌 칸만 바꾸고 나머지(직접 고친 내용)는 그대로
     const ids = Object.keys(J.patch.students).filter(id => okId(id) && S.students[id] && J.patch.students[id] && typeof J.patch.students[id] === 'object');
@@ -1315,14 +1396,51 @@ async function importFile(f) {
   if (!J.students || !J.meta) { msg.textContent = '영어발전소 가져오기 파일이 아니에요'; return; }
   const bad = [...Object.keys(J.students), ...(J.events || []).map(e => e && e.id), ...Object.keys(J.inq || {})].filter(k => !okId(k)).concat(Object.keys(J.bills || {}).filter(m => !/^\d{4}-\d{2}$/.test(m)));
   if (bad.length) { msg.textContent = `번호가 이상한 줄이 있어 가져오지 않았어요 · ${bad.slice(0, 3).map(String).join(', ')}${bad.length > 3 ? ' 외 ' + (bad.length - 3) : ''}`; return; }
-  const ops = [{ path: B, data: Object.assign({}, S.meta || {}, J.meta) }];
-  for (const [id, s] of Object.entries(J.students)) ops.push({ path: `${B}/students/${id}`, data: s });
-  for (const ev of J.events || []) ops.push({ path: `${B}/events/${ev.id}`, data: ev });
-  for (const [id, q] of Object.entries(J.inq || {})) ops.push({ path: `${B}/inq/${id}`, data: q });
-  for (const [m, b] of Object.entries(J.bills || {})) if (!S.bills[m]) ops.push({ path: `${B}/bills/${m}`, data: b });
-  msg.textContent = `${ops.length}건 쓰는 중…`;
-  try { await st.batch(ops); msg.textContent = `들어왔어요 · 학생 ${Object.keys(J.students).length} · 기록 ${(J.events || []).length} · 상담 ${Object.keys(J.inq || {}).length}`; toast('가져오기 끝'); }
-  catch (e) { console.error(e); msg.textContent = '쓰지 못했어요 · ' + (e.code || e.message || ''); }
+  const ops = [], n = { sNew: 0, sFill: 0, sSame: 0, ev: 0, q: 0, b: 0, m: 0 };
+  const mp = S.meta ? fillOnly(S.meta, J.meta) : J.meta; n.m = Object.keys(mp).length; if (n.m) ops.push({ path: B, data: mp, merge: !!S.meta });
+  for (const [id, x] of Object.entries(J.students)) { const cur = S.students[id]; if (!cur) { n.sNew++; ops.push({ path: `${B}/students/${id}`, data: x }); continue; } const p = fillOnly(cur, x); if (Object.keys(p).length) { n.sFill++; ops.push({ path: `${B}/students/${id}`, data: p, merge: true }); } else n.sSame++; }
+  const evHave = new Set((await st.getCol(`${B}/events`)).map(d => d.id));
+  for (const ev of J.events || []) if (!evHave.has(ev.id)) { n.ev++; ops.push({ path: `${B}/events/${ev.id}`, data: ev }); }
+  for (const [id, q] of Object.entries(J.inq || {})) { const cur = S.inq[id]; if (!cur) { n.q++; ops.push({ path: `${B}/inq/${id}`, data: q }); } else { const p = fillOnly(cur, q); if (Object.keys(p).length) ops.push({ path: `${B}/inq/${id}`, data: p, merge: true }); } }
+  for (const [m, b] of Object.entries(J.bills || {})) if (!S.bills[m]) { n.b++; ops.push({ path: `${B}/bills/${m}`, data: b }); }
+  msg.textContent = '';
+  if (!ops.length) { msg.textContent = '새로 들어갈 내용이 없어요 · 이미 다 들어와 있어요'; return; }
+  const first = !Object.keys(S.students).length;
+  dlg('가져오기 전에 확인', `<ul class="pts">
+    <li>새 학생 <b>${n.sNew}명</b> · 이미 있는 학생 ${n.sFill + n.sSame}명 중 <b>${n.sFill}명은 빈 칸만 채움</b> · ${n.sSame}명은 그대로</li>
+    <li>새 기록 ${n.ev}건 · 새 상담 ${n.q}건 · 새 달 수강료 ${n.b}개${n.m ? ` · 기본값 빈 칸 ${n.m}개` : ''}</li>
+    <li>이미 있는 학생 · 상담은 <b>덮어쓰지 않아요</b> — 도구에서 고친 퇴원 · 학부모 링크 · 상담 상태 · 요금은 그대로 남아요</li>
+    ${first ? '' : '<li>가져오기 전에 지금 자료 전체를 백업 파일로 먼저 받아요</li>'}</ul>`,
+    `<button type="button" class="btn dark" data-x="go">${first ? '가져오기' : '백업 받고 가져오기'}</button>`, async b => {
+      if (b.dataset.x !== 'go') return; $('#dlg').close();
+      try {
+        if (!first) { msg.textContent = '백업 받는 중…'; await backupNow('가져오기 전'); }
+        msg.textContent = `${ops.length}건 쓰는 중…`; await st.batch(ops);
+        msg.textContent = `들어왔어요 · 새 학생 ${n.sNew} · 빈 칸 채움 ${n.sFill} · 새 기록 ${n.ev} · 새 상담 ${n.q}`; toast('가져오기 끝');
+      } catch (e) { console.error(e); msg.textContent = '쓰지 못했어요 · ' + (e.code || e.message || ''); }
+    });
+}
+// 되돌리기 — 백업에 있는 문서를 백업 때 내용으로 다시 씀 · 백업 뒤 새로 생긴 문서는 남김 · 시작 전에 지금 상태를 한 번 더 받음
+function restoreFile(J, msg) {
+  if (J.backup !== B || !J.docs || typeof J.docs !== 'object') { msg.textContent = '이 지점 백업 파일이 아니에요'; return; }
+  const paths = Object.keys(J.docs), bad = paths.filter(p => !pathOk(p) || !J.docs[p] || typeof J.docs[p] !== 'object');
+  if (bad.length) { msg.textContent = `위치가 이상한 문서가 있어 되돌리지 않았어요 · ${bad.slice(0, 2).map(String).join(', ')}`; return; }
+  msg.textContent = '';
+  const when = new Date(J.at || 0), cnt = c => paths.filter(p => p.split('/')[2] === c && p.split('/').length === 4).length;
+  dlg('백업으로 되돌리기', `<ul class="pts">
+    <li>백업 시각 <b>${when.getFullYear()}.${when.getMonth() + 1}.${when.getDate()} ${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}</b> · 받은 사람 ${esc(J.by || '-')}</li>
+    <li>문서 ${paths.length}개 · 학생 ${cnt('students')} · 기록 ${cnt('events')} · 출결 ${cnt('att')}일 · 수업일지 ${cnt('journal')}일</li>
+    <li>백업에 있는 문서는 <b>백업 때 내용으로 돌아가요</b> · 백업 뒤 새로 생긴 문서는 그대로 남아요</li>
+    <li>시작 전에 지금 상태를 백업 파일로 한 번 더 받아요 (잘못 되돌려도 다시 돌아올 수 있게)</li></ul>`,
+    `<button type="button" class="btn dark" data-x="go">지금 상태 받고 되돌리기</button>`, async b => {
+      if (b.dataset.x !== 'go') return; $('#dlg').close();
+      try {
+        msg.textContent = '지금 상태 받는 중…'; const now = await backupNow('되돌리기 전');
+        msg.textContent = `${paths.length}개 되돌리는 중…`; await st.batch(paths.map(p => ({ path: p, data: J.docs[p] })));
+        await st.merge(B, { lastBackup: { at: now.at, by: now.by, n: now.n, why: '되돌리기 전' } }); // 기본값 문서도 옛날로 돌아가므로 방금 받은 백업 기록을 다시 남김
+        msg.textContent = `되돌렸어요 · 문서 ${paths.length}개`; toast('되돌리기 끝');
+      } catch (e) { console.error(e); msg.textContent = '되돌리지 못했어요 · ' + (e.code || e.message || ''); }
+    });
 }
 
 // ---------- 구독 ----------
