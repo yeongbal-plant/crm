@@ -700,7 +700,10 @@ function dataChecks() {
   add('teacher', '담당 선생님 없음 · 명단에 없는 담당', '선생님별 출결 · 수업일지 · 주간 리포트에서 빠짐', 'red', L.filter(s => !s.teacher || !T.includes(s.teacher)).map(s => [s, s.teacher ? `「${s.teacher}」` : '비어 있음']));
   add('days', '수업 요일 없음', '출결 명단에 안 뜨고 수강료 수업 횟수가 0회로 계산됨', 'red', L.filter(s => !(s.days || []).length).map(s => [s, '요일 없음']));
   add('gcode', '요금 구분 없음 · 없는 구분', '수강료가 0원으로 계산됨', 'red', L.filter(s => !s.gcode || !base[s.gcode]).map(s => [s, s.gcode ? `「${s.gcode}」 요금 없음` : '비어 있음']));
-  add('no', '출결번호 없음 · 겹침', '출결 태블릿에서 번호로 못 찾거나 다른 학생이 찍힘', 'red', [...L.filter(s => !s.no).map(s => [s, '번호 없음']), ...dup(s => s.no && String(s.no)).map(s => [s, `${s.no} 겹침`])]);
+  add('no', '출결번호 없음', '출결 태블릿에서 번호로 못 찾음', 'red', L.filter(s => !s.no).map(s => [s, '번호 없음']));
+  // 형제는 보호자 번호 끝 4자리가 같아 출결번호가 겹치는 게 정상(태블릿이 이름을 고르게 함) — 다른 집끼리 겹칠 때만
+  const digits = v => String(v || '').replace(/\D/g, ''), byNo = {}; L.forEach(s => s.no && (byNo[s.no] = byNo[s.no] || []).push(s));
+  add('nodup', '다른 집인데 출결번호가 같음', '태블릿에서 번호를 누르면 이름을 한 번 더 골라야 함 · 잘못 고르면 다른 학생이 찍힘', 'amb', Object.values(byNo).filter(a => a.length > 1 && new Set(a.map(s => digits(s.parentPhone))).size > 1).flat().map(s => [s, `${s.no} 겹침`]));
   add('phone', '보호자 휴대폰 없음 · 모양 다름', '결석 · 수강료 안내 문구를 보낼 곳이 없음', 'amb', L.filter(s => !PHONE.test(String(s.parentPhone || '').trim())).map(s => [s, s.parentPhone ? `「${s.parentPhone}」` : '비어 있음']));
   add('name', '같은 이름 재원생', '두 번 등록된 학생인지 확인', 'amb', dup(s => s.name).map(s => [s, `${s.school || ''} ${s.grade || ''}`.trim() || '학교 · 학년 없음']));
   add('grade', '학교 · 학년 빈칸', '학년별 · 학교별 통계와 시험 범위 · 내신 채점 대상에서 빠짐', 'info', L.filter(s => !s.school || !/[초중고]\s*\d/.test(String(s.grade || ''))).map(s => [s, [!s.school && '학교 없음', !/[초중고]\s*\d/.test(String(s.grade || '')) && `학년 「${s.grade || ''}」`].filter(Boolean).join(' · ')]));
