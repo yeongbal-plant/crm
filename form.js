@@ -1,7 +1,8 @@
 // 영어발전소 공개 화면 — 로그인 없이 여는 두 가지
 //  #q            상담 신청 (홈페이지 · 설명회 QR) → crm/yb/inbox 에 들어가고 운영 도구 「문의 · 상담」에 뜸
-//  #s/{링크번호}  학생 · 학부모 화면 → 숙제 · 출결 · 점수 · 시험 범위 · 영상(시청 기록) · 등록 정보 · 사진 올리기
+//  #s/{링크번호}  학생 · 학부모 화면 → 숙제 · 출결 · 점수 · 시험 범위 · 내신 채점 · 영상(시청 기록) · 등록 정보 · 사진 올리기
 import { openStore } from './store.js';
+import { WHY_OBJ, WHY_SUB, analyze, analysisHtml } from './naesin.js';
 
 const B = 'crm/yb';
 const $ = s => document.querySelector(s);
@@ -68,11 +69,27 @@ async function studentPage(tok) {
   const links = (s.contents || []).filter(c => !ytId(c.url));
   $('#pub').innerHTML = logo + `
   <section class="hero"><h1>${esc(s.name)} 학생</h1><p>${esc(s.sg || ((s.school || '') + ' ' + (s.grade || '')))} · ${esc(s.teacher || '')} 선생님 · ${esc((s.days || []).join('·'))} 수업</p><p class="small" style="color:#AEB3BB">${md(s.updated)} 기준</p></section>
+  ${(s.weeks || []).length ? (() => { const W = s.weeks, wk = w => { const a = (w.att || []), ab = a.filter(x => x[1] === '결석').length, lt = a.filter(x => x[1] === '지각').length, h = w.hw || {}; return `<div class="col" style="gap:8px"><b>${md(w.mon)} (월) ~ ${md(w.sun)} (일)</b>
+      <div class="list"><div><span>출결</span><b>${a.length ? `출석 ${a.length - ab - lt}${lt ? ' · 지각 ' + lt : ''}${ab ? ' · 결석 ' + ab : ''}` : '기록 없음'}</b></div>
+      <div><span>숙제</span><b>${h.완료 + h.부분 + h.미완 ? `완료 ${h.완료} · 부분 ${h.부분} · 미완 ${h.미완}` : '기록 없음'}</b></div>
+      ${w.lec ? `<div><span>나간 진도</span><b>${w.lec}강</b></div>` : ''}
+      ${(w.rt || []).map(r => `<div><span>${md(r.d)} 정규 TEST <span class="small">${esc(r.range || '')}</span></span><b>${esc(r.total)} · ${esc(r.result)}</b></div>`).join('')}
+      <div><span>벌점</span><b>${w.pen ? w.pen + '점' : '없음'}</b></div></div>
+      ${(w.prog || []).filter(x => x.prog).length ? `<p class="small">배운 범위 · ${w.prog.filter(x => x.prog).map(x => `${md(x.d)} ${esc(x.prog)}`).join(' · ')}</p>` : ''}</div>`; };
+    return `<section class="card col"><h2>주간 학습 리포트</h2>${wk(W[0])}${W[1] ? `<details><summary class="small" style="cursor:pointer">지난주 보기</summary><div style="margin-top:8px">${wk(W[1])}</div></details>` : ''}${s.penRule ? `<p class="small" style="color:var(--mute)">벌점 · ${esc(s.penRule)}</p>` : ''}</section>`; })() : ''}
   <section class="card col"><h2>톡 <span class="small">선생님께 바로 · 답장은 여기로 와요</span></h2>
     ${s.room ? `<div class="col" style="gap:6px"><b class="small">${esc(s.teacher || '')} 반 공지</b><div class="msgs" id="roomBox" style="max-height:220px"></div></div>` : ''}
     <div class="msgs" id="talkBox"></div>
     <form id="tf" class="row"><select id="tWho"><option>어머니</option><option>아버지</option><option>학생</option></select><input type="text" id="tText" maxlength="1000" placeholder="메시지 쓰기" style="flex:1;min-width:0" required><button class="btn dark">보내기</button></form></section>
   <section class="card col"><h2>숙제</h2>${(s.hw || []).length ? `<div class="list">${s.hw.map(h => `<div style="display:block"><b>${md(h.d)}</b><p style="white-space:pre-wrap;margin-top:4px">${esc(h.t)}</p></div>`).join('')}</div>` : '<p class="empty">올라온 숙제가 없어요</p>'}</section>
+  ${(s.rt || []).length ? (() => { const L = s.rt, x = L[0], tc = v => v === 'C' ? 'p-red' : v === 'A' ? 'p-grn' : 'p-amb'; return `<section class="card col"><h2>정규 TEST</h2>
+    <div class="list">${L.map(r => `<div><span><b>${md(r.d)}</b> <span class="small">${esc(r.range || '')}</span></span><span class="pill ${tc(r.total)}">${esc(r.total)} · ${esc(r.result)}</span></div>`).join('')}</div>
+    <div class="col" style="gap:4px"><b class="small">${md(x.d)} 영역별</b><div class="pills">${Object.entries(x.g || {}).map(([k, v]) => `<span class="pill ${tc(v)}">${esc(k)} ${esc(v)}</span>`).join('')}</div></div>
+    ${(x.tips || []).length ? `<div class="col" style="gap:4px"><b class="small">이렇게 복습해요</b>${x.tips.map(t => `<p class="small"><b>${esc(t.k)}</b> — ${esc(t.tip)}</p>`).join('')}</div>` : ''}
+    ${x.memo ? `<p class="small">선생님 한마디 · ${esc(x.memo)}</p>` : ''}
+    ${(s.pass || []).length ? `<div class="col" style="gap:2px"><b class="small">다음 TEST 통과 기준</b>${s.pass.map(p => `<p class="small">· ${esc(p)}</p>`).join('')}</div>` : ''}
+    <p class="small" style="color:var(--mute)">A 도움 없이 설명 · 적용 · B 보완하면 적용 · C 다시 공부 필요</p></section>`; })() : ''}
+  ${(s.naesin || []).length ? '<section class="card col" id="nx"></section>' : ''}
   ${(s.exams || []).length ? `<section class="card col"><h2>다가오는 시험</h2><div class="list">${s.exams.map(x => `<div style="display:block"><b>${esc(x.title)} ${x.d ? md(x.d) : ''}</b><p class="small" style="white-space:pre-wrap">${esc(x.range || '')}</p></div>`).join('')}</div></section>` : ''}
   <section class="card col"><h2>최근 출결 · 점수</h2>
     ${(s.att || []).length ? `<div class="pills">${s.att.map(([d, v]) => `<span class="pill ${v === '결석' ? 'p-red' : v === '지각' ? 'p-amb' : ''}">${md(d)} ${esc(v)}</span>`).join('')}</div>` : '<p class="small">출결 기록이 아직 없어요</p>'}
@@ -110,6 +127,7 @@ async function studentPage(tok) {
     try { const img = await shrink(f); await st.set(`${P}/${rid()}`, { type: 'photo', kind: fv('pKind'), img, d: today(), at: Date.now() }); $('#pMsg').textContent = '올렸어요 · 더 올려도 돼요'; e.target.value = ''; }
     catch (err) { console.error(err); $('#pMsg').textContent = '올리지 못했어요 · 사진이 너무 크면 다시 찍어 주세요'; }
   });
+  if ((s.naesin || []).length) naesin(s, tok, P);
   if (vids.length) loadYT(() => vids.forEach((c, i) => track(`yt${i}`, c, P)));
 }
 function gone() { $('#pub').innerHTML = logo + '<div class="card empty">링크가 없거나 바뀌었어요 · 선생님께 새 링크를 받아 주세요</div>'; }
@@ -135,4 +153,56 @@ function track(el, c, P) {
     if (ev.data === YT.PlayerState.PLAYING) { last = p.getCurrentTime(); clearInterval(timer); timer = setInterval(() => { const t = p.getCurrentTime(), r = p.getPlaybackRate(); maxRate = Math.max(maxRate, r); if (t - last > 3 * r + 2) skips++; else if (t > last) sec += t - last; last = t; }, 1000); }
     else { clearInterval(timer); if ((ev.data === YT.PlayerState.PAUSED || ev.data === YT.PlayerState.ENDED) && sec - sent >= 5) { sent = sec; st.set(`${P}/${rid()}`, { type: 'watch', cid: String(c.id || '').slice(0, 40), title: String(c.title || '').slice(0, 120), sec: Math.round(sec), dur: Math.round(p.getDuration() || 0), maxRate, skips, ended: ev.data === YT.PlayerState.ENDED, at: Date.now() }).catch(() => { }); } }
   } } });
+}
+
+// 내신 채점 — 1 답 넣기 → 2 틀린 문항 이유 고르기 → 3 분석지 (선생님께 보내고 이 기기에 남김)
+function naesin(s, tok, P) {
+  const L = s.naesin, box = $('#nx'), key = id => `nx_${tok}_${id}`;
+  const load = id => { try { return JSON.parse(localStorage.getItem(key(id)) || 'null'); } catch (e) { return null; } };
+  const keep = (id, v) => { try { localStorage.setItem(key(id), JSON.stringify(v)); } catch (e) { } };
+  let cur = L[0].id, step = 1, ans = {}, why = {}, who = '학생', sending = false;
+  const ex = () => L.find(e => e.id === cur) || L[0];
+  const pick = id => { cur = id; const k = load(id); ans = (k && k.ans) || {}; why = (k && k.why) || {}; step = k && k.sent ? 3 : 1; draw(); };
+  function draw() {
+    const e = ex(), its = e.items || [];
+    const tabs = L.length > 1 ? `<div class="seg">${L.map(x => `<button type="button" data-nxe="${esc(x.id)}" class="${x.id === cur ? 'on' : ''}">${esc(x.title)}</button>`).join('')}</div>` : '';
+    const top = `<div class="row between"><h2>내신 채점 · ${esc(e.title)}</h2><span class="small">${md(e.d)}</span></div>${tabs}`;
+    if (step === 1) {
+      const done = its.filter(it => String(ans[it.no] ?? '') !== '').length;
+      box.innerHTML = top + `<p class="small">시험지에 쓴 답을 그대로 눌러요 · 서답형은 받은 점수를 넣어요 · ${done} / ${its.length}</p>
+      <div>${its.map(it => `<div class="nxq"><span class="no">${esc(it.no)}번<small>${esc(it.type)} · ${it.pt}점</small></span>${it.sub
+        ? `<label class="row" style="gap:6px"><input type="number" inputmode="decimal" min="0" max="${it.pt}" step="0.5" data-nxs="${esc(it.no)}" value="${esc(ans[it.no] ?? '')}"><span class="small">/ ${it.pt}점</span></label>`
+        : `<div class="chips">${[1, 2, 3, 4, 5].map(k => `<button type="button" data-nxa="${esc(it.no)}|${k}" class="${String(ans[it.no]) === String(k) ? 'on' : ''}">${k}</button>`).join('')}</div>`}</div>`).join('')}</div>
+      <button class="btn dark" type="button" data-nxgo="2" style="min-height:46px">채점하기</button>`;
+    } else if (step === 2) {
+      const A = analyze(e, { ans, why });
+      box.innerHTML = top + `<div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))"><span class="kpi"><span class="k">점수</span><span class="v">${A.got}<small>/ ${A.max}</small></span></span><span class="kpi"><span class="k">틀린 문항</span><span class="v">${A.wrong.length}<small>개</small></span></span></div>
+      ${A.wrong.length ? `<p class="small">틀린 문항마다 이유를 골라요 · 여러 개 골라도 돼요</p><div>${A.wrong.map(w => `<div class="nxw"><b>${esc(w.no)}번 · ${esc(w.type)} <span class="small">${w.sub ? `${w.got} / ${w.pt}점` : `내 답 ${esc(w.mine || '-')} · 정답 ${esc(w.ans)}`}</span></b><div class="chips">${(w.sub ? WHY_SUB : WHY_OBJ).map(r => `<button type="button" data-nxr="${esc(w.no)}|${esc(r)}" class="${(why[w.no] || []).includes(r) ? 'on' : ''}">${esc(r)}</button>`).join('')}</div></div>`).join('')}</div>` : '<p class="ok">다 맞혔어요</p>'}
+      <label class="f">작성한 사람<select id="nxWho">${['학생', '어머니', '아버지'].map(x => `<option ${x === who ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      <div class="row"><button class="btn" type="button" data-nxgo="1">답 고치기</button><button class="btn dark" type="button" data-nxsend style="flex:1;min-height:46px">${sending ? '보내는 중…' : '분석지 보기 · 선생님께 보내기'}</button></div>`;
+    } else {
+      box.innerHTML = top + analysisHtml(e, { ans, why }, s.name, s.winterPlan, esc) + `<p class="small" style="color:var(--mute)">선생님께 보냈어요 · 이 기기에서 다시 열어도 보여요</p><button class="btn" type="button" data-nxgo="1" style="align-self:flex-start">다시 채점하기</button>`;
+    }
+  }
+  box.addEventListener('click', async ev => {
+    const t = ev.target.closest('button'); if (!t) return; const D = t.dataset;
+    if (D.nxe) return pick(D.nxe);
+    if (D.nxa) { const [no, k] = D.nxa.split('|'); ans[no] = String(ans[no]) === k ? '' : k; keep(cur, { ans, why }); return draw(); }
+    if (D.nxr) { const [no, r] = [D.nxr.slice(0, D.nxr.indexOf('|')), D.nxr.slice(D.nxr.indexOf('|') + 1)], a = why[no] || (why[no] = []), i = a.indexOf(r); i < 0 ? a.push(r) : a.splice(i, 1); keep(cur, { ans, why }); return draw(); }
+    if (D.nxgo) {
+      if (D.nxgo === '2') { const miss = (ex().items || []).filter(it => String(ans[it.no] ?? '') === ''); if (miss.length) return toast(`${miss.slice(0, 3).map(x => x.no).join(', ')}번 답이 비었어요`); }
+      step = +D.nxgo; draw(); return box.scrollIntoView({ block: 'start' });
+    }
+    if (D.nxsend !== undefined) {
+      if (sending) return; const e = ex(), its = e.items || [], wn = new Set(analyze(e, { ans, why }).wrong.map(w => w.no));
+      const okR = new Set([...WHY_OBJ, ...WHY_SUB]), A2 = {}, W2 = {};
+      its.forEach(it => { A2[it.no] = String(ans[it.no] ?? '').slice(0, 4); if (wn.has(it.no) && (why[it.no] || []).length) W2[it.no] = why[it.no].filter(r => okR.has(r)).slice(0, 5); });
+      who = fv('nxWho') || '학생'; sending = true; draw();
+      try { await st.set(`${P}/${rid()}`, { type: 'naesin', eid: String(e.id).slice(0, 40), title: String(e.title || '').slice(0, 60), ans: A2, why: W2, who, at: Date.now() }); keep(cur, { ans, why, sent: true }); step = 3; }
+      catch (err) { console.error(err); toast('보내지 못했어요 · 다시 눌러 주세요'); }
+      sending = false; draw(); box.scrollIntoView({ block: 'start' });
+    }
+  });
+  box.addEventListener('change', ev => { const D = ev.target.dataset; if (D.nxs) { const it = (ex().items || []).find(x => x.no === D.nxs), v = ev.target.value.trim(); ans[D.nxs] = v === '' ? '' : String(Math.max(0, Math.min(it ? it.pt : 30, Math.round(+v * 2) / 2 || 0))); ev.target.value = ans[D.nxs]; keep(cur, { ans, why }); } if (ev.target.id === 'nxWho') who = ev.target.value; });
+  pick(cur);
 }
