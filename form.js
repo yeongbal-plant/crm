@@ -3,7 +3,7 @@
 //  #s/{링크번호}  학생 · 학부모 화면 → 숙제 · 출결 · 점수 · 시험 범위 · 내신 채점 · 영상(시청 기록) · 등록 정보 · 사진 올리기
 import { openStore } from './store.js';
 import { WHY_OBJ, WHY_SUB, analyze, analysisHtml } from './naesin.js';
-import { monthCal } from './cal.js';
+import { monthCal, weekGrid } from './cal.js';
 
 const B = 'crm/yb';
 const $ = s => document.querySelector(s);
@@ -76,7 +76,7 @@ async function studentPage(tok) {
     ${(s.notices || []).map(n => `<p style="white-space:pre-wrap;margin:0">${n.pin ? '<span class="pill p-amb">공지</span> ' : ''}${esc(n.text)}</p>`).join('')}
     ${(s.cls || []).length ? `<div class="list">${s.cls.map(c => `<div><span>${esc(c.name)}${c.room ? ` <span class="small">${esc(c.room)}</span>` : ''}</span><b>${esc((c.days || []).join('·'))} ${esc(c.start)}~${esc(c.end)}</b></div>`).join('')}</div>` : ''}
     ${(s.cal || []).length ? `<div class="row between"><b>${+today().slice(5, 7)}월 학원 일정</b></div>${monthCal(s.cal, today().slice(0, 7), today(), esc)}<div class="list">${s.cal.filter(e => (e.end || e.d) >= today()).slice(0, 5).map(e => `<div><span>${md(e.d)}${e.end ? '~' + md(e.end) : ''} (${wdk(e.d)}) ${esc(e.title)}</span><span class="pill ${e.kind === '휴원' ? 'p-red' : e.kind === '시험' ? 'p-amb' : ''}">${esc(e.kind)}</span></div>`).join('')}</div>` : ''}</section>` : ''}
-  ${(s.weeks || []).length ? (() => { const W = s.weeks, wk = w => { const a = (w.att || []), ab = a.filter(x => x[1] === '결석').length, lt = a.filter(x => x[1] === '지각').length, h = w.hw || {}; return `<div class="col" style="gap:8px"><b>${md(w.mon)} (월) ~ ${md(w.sun)} (일)</b>
+  ${(s.weeks || []).length ? (() => { const W = s.weeks, wk = w => { const a = (w.att || []), ab = a.filter(x => x[1] === '결석').length, lt = a.filter(x => x[1] === '지각').length, h = w.hw || {}; return `<div class="col" style="gap:8px"><b>${md(w.mon)} (월) ~ ${md(w.sun)} (일)</b>${(w.grid || []).length ? weekGrid(w.grid, esc, today()) : ''}
       <div class="list"><div><span>출결</span><b>${a.length ? `출석 ${a.length - ab - lt}${lt ? ' · 지각 ' + lt : ''}${ab ? ' · 결석 ' + ab : ''}` : '기록 없음'}</b></div>
       <div><span>숙제</span><b>${h.완료 + h.부분 + h.미완 ? `완료 ${h.완료} · 부분 ${h.부분} · 미완 ${h.미완}` : '기록 없음'}</b></div>
       ${w.lec ? `<div><span>나간 진도</span><b>${w.lec}강</b></div>` : ''}
@@ -95,9 +95,11 @@ async function studentPage(tok) {
   <section class="card col"><h2>숙제</h2>${(s.hw || []).length ? `<div class="list">${s.hw.map(h => `<div style="display:block"><b>${md(h.d)}</b><p style="white-space:pre-wrap;margin-top:4px">${esc(h.t)}</p></div>`).join('')}</div>` : '<p class="empty">올라온 숙제가 없어요</p>'}</section>
   ${(s.rt || []).length ? (() => { const L = s.rt, x = L[0], tc = v => v === 'C' ? 'p-red' : v === 'A' ? 'p-grn' : 'p-amb'; return `<section class="card col"><h2>정규 TEST</h2>
     <div class="list">${L.map(r => `<div><span><b>${md(r.d)}</b> <span class="small">${esc(r.range || '')}</span></span><span class="pill ${tc(r.total)}">${esc(r.total)} · ${esc(r.result)}</span></div>`).join('')}</div>
+    ${L.slice(0, 2).map(x => `<div class="col fbk" style="gap:8px">
     <div class="col" style="gap:6px"><b>${md(x.d)} 영역별 피드백 <span class="small">${esc(x.range || '')}</span></b><div class="rtl">${Object.entries(x.g || {}).map(([k, v]) => { const t = v === 'A' ? ((x.good || []).find(y => y.k === k) || {}).t : ((x.tips || []).find(y => y.k === k) || {}).tip; return `<div><b class="gr g-${esc(v)}">${esc(v)}</b><span><b>${esc(k)}</b>${t ? ' — ' + esc(t) : ''}</span></div>`; }).join('')}</div></div>
     ${x.memo ? `<div class="memo"><b>선생님 한마디</b> ${esc(x.memo)}</div>` : ''}
-    ${(x.tips || []).length && s.rtFix ? `<div class="fix"><p><b>틀린 문제 보는 법</b> ${esc(s.rtFix.wrong)}</p><p><b>숙제 루틴</b> ${esc(s.rtFix.routine)}</p></div>` : ''}
+    ${x === L[0] && (x.tips || []).length && s.rtFix ? `<div class="fix"><p><b>틀린 문제 보는 법</b> ${esc(s.rtFix.wrong)}</p><p><b>숙제 루틴</b> ${esc(s.rtFix.routine)}</p></div>` : ''}
+    </div>`).join('')}
     ${(s.pass || []).length ? `<div class="col" style="gap:2px"><b class="small">다음 TEST 통과 기준</b>${s.pass.map(p => `<p class="small">· ${esc(p)}</p>`).join('')}</div>` : ''}
     <p class="small" style="color:var(--mute)">A 도움 없이 설명 · 적용 · B 보완하면 적용 · C 다시 공부 필요</p></section>`; })() : ''}
   ${(s.naesin || []).length ? '<section class="card col" id="nx"></section>' : ''}

@@ -282,3 +282,13 @@ table.wk td:last-child .row{flex-wrap:nowrap}
 .kpis.k8{grid-template-columns:repeat(8,minmax(0,1fr))}.kpis.k8 .kpi .v{font-size:20px}.kpis.k8 .kpi .s{font-size:11.5px}
 @media(max-width:1300px){.kpis.k8{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:900px){.kpis.k8{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* 주간 격자 (cal.js weekGrid) — 계획 대 실제 */
+.wgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.wd{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line2);border-radius:9px;padding:8px;min-width:0;min-height:96px;background:var(--card)}
+.wd.cls{border-color:var(--line)}.wd.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset}
+.wd>b{font-size:13px}.wd>b span{font-weight:500;color:var(--mute);font-size:11.5px}
+.wp{font-size:11.5px;line-height:1.4;background:var(--soft);border-radius:6px;padding:4px 6px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.wc{display:flex;flex-wrap:wrap;gap:3px}
+.gc{font-size:11px;font-weight:700;border-radius:5px;padding:1px 5px;white-space:nowrap}.gc.g-ok{background:var(--grnbg);color:var(--grn)}.gc.g-mid{background:var(--ambbg);color:var(--amb)}.gc.g-bad{background:var(--redbg);color:var(--red)}.gc.g-n{background:var(--pribg);color:var(--sub)}
+@media(max-width:700px){.wgrid{grid-template-columns:1fr}.wd{flex-direction:row;flex-wrap:wrap;align-items:center;min-height:0}.wd>b{min-width:64px}.wp{flex:1 1 100%;order:3}}
+.fbk+.fbk{border-top:1px dashed var(--line);padding-top:12px}

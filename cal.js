@@ -1,4 +1,5 @@
-// 학원 달력 — 한 달을 주 단위 줄로 · 여러 날 일정은 이어진 막대 (운영 도구 · 학부모 링크가 같이 씀)
+// 학원 달력 · 주간 격자 — 운영 도구 · 학부모 링크가 같이 씀
+// monthCal: 한 달을 주 단위 줄로 · 여러 날 일정은 이어진 막대 / weekGrid: 요일마다 계획(반 숙제)과 실제(출결 · 숙제 · 진도 · TEST · 단어)
 const add = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const KIND = { 휴원: 'k-off', 시험: 'k-exam', 설명회: 'k-ev', 행사: 'k-ev', 보강: 'k-etc', 기타: 'k-etc' };
 export function monthCal(items, m, today, esc, maxLanes = 3) {
@@ -15,4 +16,14 @@ export function monthCal(items, m, today, esc, maxLanes = 3) {
       return `<span class="cd${out ? ' out' : ''}${d === today ? ' on' : ''}${off || i > 4 ? ' we' : ''}" style="grid-column:${i + 1};grid-row:1">${+d.slice(8)}</span>`; }).join('');
     const bars = lanes.slice(0, maxLanes).map((l, li) => l.map(([c0, c1, e]) => `<span class="cb ${KIND[e.kind] || 'k-etc'}${e.d < w0 ? ' cont' : ''}" style="grid-column:${c0 + 1}/${c1 + 2};grid-row:${li + 2}" title="${esc(e.title)}">${esc(e.title)}</span>`).join('')).join('');
     return `<div class="mrow">${days}${bars}${more ? `<span class="small cm" style="grid-column:1/-1;grid-row:${maxLanes + 2}">+ ${more}개 더</span>` : ''}</div>`; }).join('')}</div>`;
+}
+
+const TONE = { 완료: 'ok', 출석: 'ok', 보충: 'ok', 부분: 'mid', 지각: 'mid', 미완: 'bad', 결석: 'bad' };
+export function weekGrid(days, esc, today) {
+  const wd = d => '일월화수목금토'[new Date(d + 'T00:00:00Z').getUTCDay()], md = d => d.slice(5).replace('-', '/');
+  const chip = (t, k) => t ? `<span class="gc g-${TONE[k || t] || 'n'}">${esc(t)}</span>` : '';
+  return `<div class="wgrid">${days.map(x => { const any = x.cls || x.att || x.hw || x.lec || x.rt || x.word;
+    return `<div class="wd${x.d === today ? ' on' : ''}${x.cls ? ' cls' : ''}"><b>${wd(x.d)} <span>${md(x.d)}</span></b>
+      ${x.plan ? `<p class="wp" title="${esc(x.plan)}">${esc(x.plan)}</p>` : x.cls ? '<p class="wp small">수업</p>' : ''}
+      <div class="wc">${chip(x.att)}${x.hw ? chip('숙제 ' + x.hw, x.hw) : ''}${x.lec ? chip(x.lec + '강', '완료') : ''}${x.rt ? chip('TEST ' + x.rt, /재시험/.test(x.rt) ? '미완' : '완료') : ''}${x.word ? chip('단어 ' + x.word) : ''}${!any ? '<span class="small">-</span>' : ''}</div></div>`; }).join('')}</div>`;
 }

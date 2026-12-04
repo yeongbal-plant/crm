@@ -1,7 +1,7 @@
 // 영어발전소 운영 — 문의 · 학생 · 출결 · 수업일지 · 수강료 · 퇴원 · 시험 일정을 한 곳에서
 import { openStore, DEL, OWNER } from './store.js';
 import { parseItems, analyze, analysisHtml } from './naesin.js';
-import { monthCal } from './cal.js';
+import { monthCal, weekGrid } from './cal.js';
 
 const B = 'crm/yb';
 const PLANT = 'https://yeongbal-plant.github.io/plant/';
@@ -72,7 +72,10 @@ function weekSum(s, mon) {
   Object.entries(S.journal).filter(([d]) => inW(d)).sort((a, b) => a[0].localeCompare(b[0])).forEach(([d, j]) => { const r = (j.rows || {})[s.id] || {}; if (hw[r.hw] !== undefined) hw[r.hw]++; if (r.prog || r.lec) prog.push({ d, prog: r.prog || '', lec: +r.lec || 0 }); });
   const rt = rtOf(s.id).filter(x => inW(x.d)).reverse().map(x => ({ d: x.d, range: x.range, total: x.total, result: x.result }));
   const p = penOf(s.id, mon, sun);
-  return { mon, sun, att, hw, prog, lec: prog.reduce((a, x) => a + x.lec, 0), rt, pen: p.sum, penIt: p.it.map(x => [x.d, x.k, x.p]) };
+  // 요일 격자 — 날마다 계획(반 숙제 · 수업 요일)과 실제(출결 · 숙제 · 나간 강 · 정규 TEST · 단어)
+  const grid = Array.from({ length: 7 }, (_, i) => { const d = shift(mon, i), j = S.journal[d] || {}, r = (j.rows || {})[s.id] || {}, t = S.tests[d] || {}, x = (t.rt || {})[s.id];
+    return { d, cls: (s.days || []).includes(wd(d)), plan: (j.hw || {})[s.teacher] || '', att: ((S.att[d] || {}).marks || {})[s.id] || '', hw: r.hw || '', prog: r.prog || '', lec: +r.lec || 0, rt: x && x.g ? rtTotal(x.g) + ' · ' + rtResult(x.g) : '', word: t.rows && t.rows[s.id] !== undefined ? `${t.rows[s.id]}/${+t.total || 20}` : '' }; });
+  return { mon, sun, att, hw, prog, lec: prog.reduce((a, x) => a + x.lec, 0), rt, pen: p.sum, penIt: p.it.map(x => [x.d, x.k, x.p]), grid };
 }
 function rtMsg(s, x) {
   const tips = rtTips(x.g);
@@ -646,6 +649,7 @@ VIEWS.student = () => {
     `<a class="btn" href="${PLANT}" target="_blank" rel="noopener">PLAN·T에서 보기</a><button class="btn" data-act="editStu" data-v="${s.id}">정보 고치기</button>${s.status === '재원' ? `<button class="btn danger" data-act="exitStu" data-v="${s.id}">퇴원 처리</button>` : `<button class="btn" data-act="reStu" data-v="${s.id}">재등록</button>`}`) + `
   ${sig.length ? `<div class="card row" style="padding:12px 16px">${pillsOf(sig)}</div>` : ''}
   ${s.status === '퇴원' && s.exit ? `<div class="card col" style="background:var(--redbg);border-color:transparent"><b>퇴원 ${esc(s.exit.d || s.exit.month || '')} · ${esc(s.exit.category || '')}</b><p class="x" style="white-space:pre-wrap">${esc(s.exit.reason || '')}</p>${s.exit.fix ? `<p class="small">개선할 점 · ${esc(s.exit.fix)}</p>` : ''}</div>` : ''}
+      ${(() => { const off = S.planOff || 0, mon = shift(monOf(today()), -7 * off), W = weekSum(s, mon); return `<section class="card col"><div class="row between"><h2>주간 학습 플래너 <span class="small">${md(W.mon)} ~ ${md(W.sun)} · 계획(반 숙제) 대 실제</span></h2><span class="row" style="gap:4px"><button class="btn sm ghost" data-act="planOff" data-v="1">‹ 지난주</button>${off ? '<button class="btn sm ghost" data-act="planOff" data-v="0">이번 주</button>' : ''}</span></div>${weekGrid(W.grid, esc, today())}<p class="small">회색 칸 = 그날 반 숙제 · 초록 완료 · 노랑 부분 · 지각 · 빨강 미완 · 결석 · 재시험</p></section>`; })()}
   <div class="split">
     <section class="card col"><div class="row between"><h2>기록 한 줄</h2><span class="small">문의 · 등록 · 상담 · 결석 · 결제 · 퇴원</span></div>
       <form id="evForm" class="col" style="gap:8px"><div class="row"><select id="evT"><option>상담</option><option>학부모 연락</option><option>메모</option></select><input type="date" id="evD" value="${today()}"><label class="ck"><span class="small">다음 연락</span><input type="date" id="evNext" value="${s.nextCall || ''}"></label></div>
@@ -870,7 +874,7 @@ function todayBoard() {
   const dn = wd(today()), C = classes().filter(c => (c.days || []).includes(dn)), m = (S.att[today()] || {}).marks || {}, w = S.work[today()] || {};
   const st = Object.entries(S.staff).filter(([, x]) => x.active !== false && x.name).map(([id, x]) => ({ name: x.name, i: (w.in || {})[id], o: (w.out || {})[id] })), hm = t => new Date(t + 9 * 3600e3).toISOString().slice(11, 16);
   const N = liveNotices('직원').slice(0, 3), E = calItems(today(), shift(today(), 7)).filter(e => e.own || e.kind === '휴원'); // 기말은 「다가오는 시험」 칸에 이미 있음
-  if (!C.length && !N.length && !E.length && !classes().length) return '';
+  if (!C.length && !N.length && !E.length && !classes().length) return `<section class="card col"><div class="row between"><h2>금일 시간표</h2><a class="small" href="#tt">시간표 · 공지 →</a></div><p class="empty">아직 반이 없어요 · 「시간표 · 공지」에서 반을 만들면 오늘 수업 반 · 출결 수 · 출근이 여기 떠요</p></section>`;
   return `<div class="col" style="gap:16px">
     <section class="card col"><div class="row between"><h2>금일 시간표</h2><a class="small" href="#tt">주간 시간표 →</a></div>${C.length ? `<div class="list">${C.map(c => { const L = (c.sids || []).filter(id => S.students[id] && S.students[id].status === '재원'), ok = L.filter(id => m[id]).length; return `<div><span><b>${esc(c.start)}~${esc(c.end)}</b> ${esc(c.name)} <span class="small">${esc(c.teacher || '')}${c.room ? ' · ' + esc(c.room) : ''}</span></span><span class="pill ${ok >= L.length && L.length ? 'p-grn' : ''}">출결 ${ok}/${L.length}</span></div>`; }).join('')}</div>` : `<p class="empty">${classes().length ? '오늘 수업하는 반이 없어요' : '시간표 화면에서 반을 만들면 여기 떠요'}</p>`}
       ${st.length ? `<p class="small"><b>출근</b> ${st.map(x => x.i ? `${esc(x.name)} ${hm(x.i)}${x.o ? '~' + hm(x.o) : ''}` : `<span style="color:var(--mute)">${esc(x.name)} 아직</span>`).join(' · ')}</p>` : ''}</section>
@@ -1457,6 +1461,7 @@ document.addEventListener('click', async e => {
     const id = S.nxEdit || newId('nx'), old = S.nexam[id];
     return save(() => st.set(`${B}/nexam/${id}`, { school: school.slice(0, 20), grade: grade.slice(0, 4), title: title.slice(0, 30), d: f.d || '', note: (f.note || '').slice(0, 600), items: P.items, open: !!(old && old.open), by: S.user.email, at: Date.now() }), old ? '고쳤어요' : '저장했어요 · 「열기」를 누르면 학생 링크에 나와요').then(ok => { if (!ok) return; S.nxEdit = id; S.nxDraft = null; if (old && old.open) setTimeout(() => syncShare(nxTargets(old).map(y => y.id)), 300); render(); });
   }
+  if (a === 'planOff') { S.planOff = +D.v ? (S.planOff || 0) + 1 : 0; return render(); }
   if (a === 'progOpen') { S.progOpen = S.progOpen === D.v ? '' : D.v; return render(); }
   if (a === 'repMode') { S.repMode = D.v === '월간' ? '월간' : '주간'; return render(); }
   if (a === 'repMonth') { const [y, mo] = ym(S.weekOf).split('-').map(Number); S.weekOf = new Date(Date.UTC(y, mo - 1 + +D.v, 15)).toISOString().slice(0, 10); return render(); }
