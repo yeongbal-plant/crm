@@ -292,3 +292,10 @@ table.wk td:last-child .row{flex-wrap:nowrap}
 .gc{font-size:11px;font-weight:700;border-radius:5px;padding:1px 5px;white-space:nowrap}.gc.g-ok{background:var(--grnbg);color:var(--grn)}.gc.g-mid{background:var(--ambbg);color:var(--amb)}.gc.g-bad{background:var(--redbg);color:var(--red)}.gc.g-n{background:var(--pribg);color:var(--sub)}
 @media(max-width:700px){.wgrid{grid-template-columns:1fr}.wd{flex-direction:row;flex-wrap:wrap;align-items:center;min-height:0}.wd>b{min-width:64px}.wp{flex:1 1 100%;order:3}}
 .fbk+.fbk{border-top:1px dashed var(--line);padding-top:12px}
+
+/* 레벨테스트 */
+.ltin{display:grid;grid-template-columns:64px minmax(0,1fr) 12px minmax(0,90px);gap:8px;align-items:center}.ltin span{color:var(--mute);text-align:center}
+.ltsum{display:flex;gap:20px;align-items:center;flex-wrap:wrap}.ltsum>div:first-child{display:flex;flex-direction:column}.ltsum b{font-size:44px;font-weight:800;line-height:1.05;letter-spacing:-1px}.ltsum b small{font-size:20px;margin-left:2px}
+.ltb{position:relative;height:12px;border-radius:9px;background:#EEF0F2}.ltb i{display:block;height:100%;border-radius:9px;background:var(--navy2);max-width:100%}.ltb.ok i{background:var(--grn)}.ltb.bad i{background:var(--red)}.ltb.big{height:14px}
+.ltb em{position:absolute;top:-5px;bottom:-5px;width:4px;margin-left:-2px;border-radius:2px;background:var(--hl)}
+.ltrows{display:flex;flex-direction:column;gap:10px}.ltr{display:grid;grid-template-columns:44px 44px minmax(0,1fr) 84px;gap:8px;align-items:center}.ltr .small{text-align:right}
