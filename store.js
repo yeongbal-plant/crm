@@ -60,6 +60,8 @@ function memStore(seed) {
   };
 }
 
+const APPMODE = (() => { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } })(); /* 폰 홈 화면에서 연 앱 */
+
 // ---------- Firebase ----------
 // pub = 공개 화면(form.html) — 로그인 모듈을 아예 안 붙여서 직원이 로그인한 브라우저에서도 로그인 없는 사람과 똑같이 동작
 async function fbStore(pub) {
@@ -68,6 +70,7 @@ async function fbStore(pub) {
   ]);
   const app = initializeApp(CONFIG, pub ? 'pub' : undefined);
   const auth = pub ? null : A.getAuth(app);
+  if (auth) A.getRedirectResult(auth).catch(() => { }); /* 같은 창 로그인에서 돌아온 경우 마무리 */
   let fs;
   try { fs = pub ? F.getFirestore(app) : F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
   catch (e) { fs = F.getFirestore(app); }
@@ -77,7 +80,12 @@ async function fbStore(pub) {
   return {
     kind: 'fb',
     onUser(cb) { A.onAuthStateChanged(auth, u => cb(u ? { email: u.email, name: u.displayName || u.email, verified: u.emailVerified } : null)); },
-    async signIn() { await A.signInWithPopup(auth, new A.GoogleAuthProvider()); },
+    // 폰 홈 화면 앱(전체 화면)에서는 새 창 로그인이 막히는 기기가 있어 그때만 같은 창으로 넘겨 로그인 · 돌아오면 onAuthStateChanged가 받음
+    async signIn() {
+      const pv = new A.GoogleAuthProvider();
+      try { await A.signInWithPopup(auth, pv); }
+      catch (e) { if (APPMODE && /popup-blocked|popup-closed-by-user|cancelled-popup-request|operation-not-supported|web-storage/.test((e && e.code) || '')) return A.signInWithRedirect(auth, pv); throw e; }
+    },
     async signOut() { await A.signOut(auth); },
     async isStaff(email) {
       if (email === OWNER) return true;
