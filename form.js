@@ -67,16 +67,18 @@ async function studentPage(tok) {
   try { s = await st.getDoc(`${B}/share/${tok}`); } catch (e) { s = null; }
   if (!s) return gone();
   const P = `${B}/share/${tok}/in`;
-  const vids = (s.contents || []).filter(c => ytId(c.url));
+  const vids = (s.contents || []).filter(c => ytId(c.url)).sort((a, b) => (a.course || '~').localeCompare(b.course || '~') || (a.no || 0) - (b.no || 0)); // 강좌끼리 · 강 순서
   const links = (s.contents || []).filter(c => !ytId(c.url));
   $('#pub').innerHTML = logo + `
   ${(s.sibs || []).length ? `<div class="seg" style="align-self:flex-start"><button type="button" class="on">${esc(s.name)}</button>${s.sibs.filter(x => /^[a-z0-9]{16,40}$/.test(x.tok || '')).map(x => `<a href="#s/${x.tok}" style="text-decoration:none;color:inherit;padding:6px 12px;font-weight:600;font-size:13.5px">${esc(x.name)}</a>`).join('')}</div>` : ''}
   <section class="hero stu"><h1>${esc(s.name)} 학생</h1><p>${esc(s.sg || ((s.school || '') + ' ' + (s.grade || '')))} · ${esc(s.teacher || '')} 선생님 · ${esc((s.days || []).join('·'))} 수업</p><p class="small" style="color:#AEB3BB">${md(s.updated)} 기준</p></section>
+  ${tdyCard(s)}
+  ${wkCard(s)}
   ${(s.notices || []).length || (s.cal || []).length || (s.cls || []).length ? `<section class="card col" id="ann"><h2>공지 · 학원 일정</h2>
     ${(s.notices || []).map(n => `<p style="white-space:pre-wrap;margin:0">${n.pin ? '<span class="pill p-amb">공지</span> ' : ''}${esc(n.text)}</p>`).join('')}
     ${(s.cls || []).length ? `<div class="list">${s.cls.map(c => `<div><span>${esc(c.name)}${c.room ? ` <span class="small">${esc(c.room)}</span>` : ''}</span><b>${esc((c.days || []).join('·'))} ${esc(c.start)}~${esc(c.end)}</b></div>`).join('')}</div>` : ''}
     ${(s.cal || []).length ? `<div class="row between"><b>${+today().slice(5, 7)}월 학원 일정</b></div>${monthCal(s.cal, today().slice(0, 7), today(), esc)}<div class="list">${s.cal.filter(e => (e.end || e.d) >= today()).slice(0, 5).map(e => `<div><span>${md(e.d)}${e.end ? '~' + md(e.end) : ''} (${wdk(e.d)}) ${esc(e.title)}</span><span class="pill ${e.kind === '휴원' ? 'p-red' : e.kind === '시험' ? 'p-amb' : ''}">${esc(e.kind)}</span></div>`).join('')}</div>` : ''}</section>` : ''}
-  ${(s.weeks || []).length ? (() => { const W = s.weeks, wk = w => { const a = (w.att || []), ab = a.filter(x => x[1] === '결석').length, lt = a.filter(x => x[1] === '지각').length, h = w.hw || {}; return `<div class="col" style="gap:8px"><b>${md(w.mon)} (월) ~ ${md(w.sun)} (일)</b>${(w.grid || []).length ? weekGrid(w.grid, esc, today()) : ''}
+  ${(s.weeks || []).length ? (() => { const W = s.weeks, wk = w => { const a = (w.att || []), ab = a.filter(x => x[1] === '결석').length, lt = a.filter(x => x[1] === '지각').length, h = w.hw || {}; const b = w.brief; return `<div class="col" style="gap:8px"><b>${md(w.mon)} (월) ~ ${md(w.sun)} (일)</b>${b && (b.good.length || b.next.length || b.memo.length) ? `<div class="brief">${b.line ? `<b>${esc(b.line)}</b>` : ''}${b.good.length ? `<div><span class="label">잘한 점</span>${b.good.map(x => `<span class="bg">${esc(x)}</span>`).join('')}</div>` : ''}${b.next.length ? `<div><span class="label">다음 주 할 일</span>${b.next.map((x, i) => `<span class="bn"><i>${i + 1}</i>${esc(x)}</span>`).join('')}</div>` : ''}${b.memo.length ? `<div><span class="label">선생님 한마디</span>${b.memo.map(m => `<span>「${esc(m[1])}」</span>`).join('')}</div>` : ''}</div>` : ''}${(w.grid || []).length ? weekGrid(w.grid, esc, today()) : ''}
       <div class="list"><div><span>출결</span><b>${a.length ? `출석 ${a.length - ab - lt}${lt ? ' · 지각 ' + lt : ''}${ab ? ' · 결석 ' + ab : ''}` : '기록 없음'}</b></div>
       <div><span>숙제</span><b>${h.완료 + h.부분 + h.미완 ? `완료 ${h.완료} · 부분 ${h.부분} · 미완 ${h.미완}` : '기록 없음'}</b></div>
       ${w.lec ? `<div><span>나간 진도</span><b>${w.lec}강</b></div>` : ''}
@@ -105,11 +107,11 @@ async function studentPage(tok) {
   ${(s.naesin || []).length ? '<section class="card col" id="nx"></section>' : ''}
   ${(s.exams || []).length ? `<section class="card col"><h2>다가오는 시험</h2><div class="list">${s.exams.map(x => `<div style="display:block"><b>${esc(x.title)} ${x.d ? md(x.d) : ''}</b><p class="small" style="white-space:pre-wrap">${esc(x.range || '')}</p></div>`).join('')}</div></section>` : ''}
   <section class="card col"><h2>최근 출결 · 점수</h2>
-    ${(s.att || []).length ? `<div class="pills">${s.att.map(([d, v]) => `<span class="pill ${v === '결석' ? 'p-red' : v === '지각' ? 'p-amb' : ''}">${md(d)} ${esc(v)}</span>`).join('')}</div>` : '<p class="small">출결 기록이 아직 없어요</p>'}
+    ${(s.att || []).length ? `<div class="pills">${s.att.map(([d, v, i, o]) => `<span class="pill ${v === '결석' ? 'p-red' : v === '지각' ? 'p-amb' : ''}">${md(d)} ${esc(v)}${i ? ' ' + esc(i) : ''}${o ? '~' + esc(o) : ''}</span>`).join('')}</div>` : '<p class="small">출결 기록이 아직 없어요</p>'}
     ${(s.words || []).length ? `<div class="list">${s.words.map(w => `<div><span>${md(w.d)} 단어 ${esc(w.title || '')}</span><b>${esc(w.score)} / ${esc(w.total)}</b></div>`).join('')}</div>` : ''}
     ${(s.oral || []).length ? `<div class="list">${s.oral.map(w => `<div><span>${md(w.d)} 구두 테스트 <span class="small">${esc(w.memo || '')}</span></span><b>${esc(w.score)} / 5</b></div>`).join('')}</div>` : ''}
   </section>
-  ${vids.length ? `<section class="card col"><h2>강의 영상</h2><p class="small">끝까지 보면 선생님께 시청 기록이 전달돼요</p>${vids.map((c, i) => `<div class="col" style="gap:6px"><b>${esc(c.title)}</b><div class="vid"><div id="yt${i}"></div></div></div>`).join('')}</section>` : ''}
+  ${vids.length ? `<section class="card col"><h2>강의 영상</h2><p class="small">끝까지 보면 선생님께 시청 기록이 전달돼요</p>${vids.map((c, i) => `<div class="col" style="gap:6px"><b>${c.course ? `<span class="small">${esc(c.course)} ${c.no || ''}강 · </span>` : ''}${esc(c.title)}</b><div class="vid"><div id="yt${i}"></div></div>${c.quiz ? `<p class="small">다 보고 아래 「TEST 채점 · ${esc(c.quiz)}」를 풀어요</p>` : ''}</div>`).join('')}</section>` : ''}
   ${links.length ? `<section class="card col"><h2>자료</h2><div class="list">${links.map(c => `<div><span>${esc(c.title)} <span class="small">${esc(c.kind || '')}</span></span><a class="btn sm" href="${esc(c.url)}" target="_blank" rel="noopener">열기</a></div>`).join('')}</div></section>` : ''}
   <section class="card col"><h2>사진 올리기</h2><p class="small">시험지 · 숙제 · 페이퍼 테스트를 찍어 올리면 선생님 화면에 쌓여요</p>
     <div class="row"><select id="pKind"><option>시험지</option><option>숙제</option><option>페이퍼 테스트</option><option>기타</option></select><input type="file" id="pFile" accept="image/*" capture="environment"></div><div id="pMsg" class="small"></div></section>
@@ -155,7 +157,7 @@ async function studentPage(tok) {
 // 학부모 링크를 여러 장으로 — 위 메뉴(홈 · 리포트 · 내신 · 연락 · 자료)로 넘김 · 고른 장은 이 기기에 기억
 const PG = [['home', '홈'], ['rep', '리포트'], ['nx', '내신'], ['talk', '연락'], ['more', '자료 · 정보']];
 const pgOf = el => { const h = (el.querySelector('h2') || {}).textContent || '', id = el.id || '';
-  if (id === 'ann' || /^최근 출결|^다가오는 시험/.test(h)) return 'home'; if (/^주간 학습 리포트|^숙제|^정규 TEST/.test(h)) return 'rep'; if (id === 'nx') return 'nx';
+  if (id === 'tdy' || id === 'wk1' || id === 'ann' || /^최근 출결|^다가오는 시험/.test(h)) return 'home'; if (/^주간 학습 리포트|^숙제|^정규 TEST/.test(h)) return 'rep'; if (id === 'nx') return 'nx';
   if (/^톡|^요청/.test(h)) return 'talk'; return 'more'; };
 function pages(s) {
   const box = $('#pub'), secs = [...box.querySelectorAll(':scope > section.card, :scope > form.card')]; secs.forEach(el => el.dataset.pg = pgOf(el));
@@ -164,8 +166,26 @@ function pages(s) {
   const bar = document.createElement('nav'); bar.className = 'pgbar'; bar.setAttribute('aria-label', '화면 고르기');
   const show = k => { cur = k; try { sessionStorage.setItem('pg', k); } catch (e) { } secs.forEach(el => el.hidden = el.dataset.pg !== k); bar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.pg === k)); };
   bar.innerHTML = have.map(([k, t]) => `<button type="button" data-pg="${k}">${t}</button>`).join('');
+  box.onclick = e => { const g = e.target.closest('[data-gopg]'); if (g && have.some(([k]) => k === g.dataset.gopg)) { show(g.dataset.gopg); window.scrollTo(0, 0); } }; // 다시 그려도 하나만
   bar.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { show(b.dataset.pg); window.scrollTo(0, 0); } });
   box.querySelector('.hero').after(bar); show(cur);
+}
+// 홈 「오늘」 — 출결 태블릿 등원 · 하원 시각 (형제 함께)
+// 홈 맨 위 · 이번 주 한눈에 — 리포트의 「이번 주 한 장」 요약 (기록이 없으면 지난주 · 둘 다 없으면 안 보임 · 12-04)
+function wkCard(s) {
+  const has = w => w && w.brief && (w.brief.line || w.brief.good.length || w.brief.next.length || w.brief.memo.length);
+  const W = (s.weeks || []).find(has); if (!W) return '';
+  const b = W.brief, a = W.att || [], ab = a.filter(x => x[1] === '결석').length, cur = W === s.weeks[0];
+  return `<section class="card col" id="wk1"><div class="row between"><h2>${cur ? '이번 주' : '지난주'} 한눈에 <span class="small">${md(W.mon)} ~ ${md(W.sun)}${a.length ? ` · 출석 ${a.length - ab}/${a.length}` : ''}</span></h2><button type="button" class="btn sm" data-gopg="rep">리포트 전체</button></div>
+    <div class="brief">${b.line ? `<b>${esc(b.line)}</b>` : ''}${b.good.length ? `<div><span class="label">잘한 점</span>${b.good.slice(0, 2).map(x => `<span class="bg">${esc(x)}</span>`).join('')}</div>` : ''}${b.next.length ? `<div><span class="label">다음 주 할 일</span><span class="bn"><i>1</i>${esc(b.next[0])}</span></div>` : ''}${b.memo.length ? `<div><span class="label">선생님 한마디</span><span>「${esc(b.memo[0][1])}」</span></div>` : ''}</div></section>`;
+}
+function tdyCard(s) {
+  const me = s.tdy && s.tdy.d === today() ? s.tdy : { cls: (s.days || []).includes(wdk(today())) };
+  const L = [[s.name, me], ...(s.sibs || []).map(x => [x.name, x.tdy])].filter(([, t]) => t && (t === me || t.d === today()) && (t.cls || t.in || t.mark));
+  if (!L.length) return '';
+  const row = ([n, t]) => t.mark === '결석' ? `<div><span>${esc(n)}</span><span class="pill p-red">결석</span></div>`
+    : `<div><span>${esc(n)}</span><b>${t.mark === '지각' ? '<span class="pill p-amb">지각</span> ' : ''}등원 ${t.in ? esc(t.in) : '<span class="small">아직</span>'} · 하원 ${t.out ? esc(t.out) : '<span class="small">아직</span>'}</b></div>`;
+  return `<section class="card col" id="tdy"><h2>오늘 <span class="small">${md(today())} (${wdk(today())}) · 출결 태블릿 기록</span></h2><div class="list">${L.map(row).join('')}</div></section>`;
 }
 function gone() { $('#pub').innerHTML = logo + '<div class="card empty">링크가 없거나 바뀌었어요 · 선생님께 새 링크를 받아 주세요</div>'; }
 
@@ -203,7 +223,7 @@ function naesin(s, tok, P) {
   function draw() {
     const e = ex(), its = e.items || [];
     const tabs = L.length > 1 ? `<div class="seg">${L.map(x => `<button type="button" data-nxe="${esc(x.id)}" class="${x.id === cur ? 'on' : ''}">${esc(x.title)}</button>`).join('')}</div>` : '';
-    const top = `<div class="row between"><h2>내신 채점 · ${esc(e.title)}</h2><span class="small">${md(e.d)}</span></div>${tabs}`;
+    const top = `<div class="row between"><h2>${e.kind === '학원' ? 'TEST 채점' : '내신 채점'} · ${esc(e.title)}</h2><span class="small">${md(e.d)}</span></div>${tabs}`;
     if (step === 1) {
       const done = its.filter(it => String(ans[it.no] ?? '') !== '').length;
       box.innerHTML = top + `<p class="small">시험지에 쓴 답을 그대로 눌러요 · 서답형은 받은 점수를 넣어요 · ${done} / ${its.length}</p>

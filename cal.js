@@ -22,8 +22,9 @@ const TONE = { 완료: 'ok', 출석: 'ok', 보충: 'ok', 부분: 'mid', 지각: 
 export function weekGrid(days, esc, today) {
   const wd = d => '일월화수목금토'[new Date(d + 'T00:00:00Z').getUTCDay()], md = d => d.slice(5).replace('-', '/');
   const chip = (t, k) => t ? `<span class="gc g-${TONE[k || t] || 'n'}">${esc(t)}</span>` : '';
-  return `<div class="wgrid">${days.map(x => { const any = x.cls || x.att || x.hw || x.lec || x.rt || x.word;
-    return `<div class="wd${x.d === today ? ' on' : ''}${x.cls ? ' cls' : ''}"><b>${wd(x.d)} <span>${md(x.d)}</span></b>
+  return `<div class="wgrid">${days.map(x => { const any = x.cls || x.att || x.hw || x.lec || x.rt || x.word || (x.pt && x.pt.pl);
+    return `<div class="wd${x.d === today ? ' on' : ''}${x.cls ? ' cls' : ''}${!any && !x.plan ? ' nil' : ''}"><b>${wd(x.d)} <span>${md(x.d)}</span></b>
       ${x.plan ? `<p class="wp" title="${esc(x.plan)}">${esc(x.plan)}</p>` : x.cls ? '<p class="wp small">수업</p>' : ''}
+      ${x.pt && x.pt.pl ? `<p class="wpt" title="PLAN·T 플래너 ${esc(x.pt.s || '')}"><i style="width:${Math.min(100, Math.round(x.pt.dn / x.pt.pl * 100))}%"></i><span>플래너 ${Math.round(x.pt.dn)}/${Math.round(x.pt.pl)}분${x.pt.s ? ' · ' + esc(x.pt.s) : ''}</span></p>` : ''}
       <div class="wc">${chip(x.att)}${x.hw ? chip('숙제 ' + x.hw, x.hw) : ''}${x.lec ? chip(x.lec + '강', '완료') : ''}${x.rt ? chip('TEST ' + x.rt, /재시험/.test(x.rt) ? '미완' : '완료') : ''}${x.word ? chip('단어 ' + x.word) : ''}${!any ? '<span class="small">-</span>' : ''}</div></div>`; }).join('')}</div>`;
 }
