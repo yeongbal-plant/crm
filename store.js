@@ -46,6 +46,8 @@ function memStore(seed) {
     // 시험용: 주소에 &as=staff 를 붙이면 원장이 아닌 선생님 계정으로 들어감
     async signIn() { const staff = new URLSearchParams(location.search).get('as') === 'staff'; user = staff ? { email: 'teacher@test.local', name: '시험 선생님' } : { email: OWNER, name: '시험 계정' }; authSubs.forEach(f => f(user)); },
     async signOut() { user = null; authSubs.forEach(f => f(user)); },
+    async staffList() { return ((db['public/staff'] || {}).list || []).map(x => ({ e: x.e, n: x.n })); },
+    async signInPw(e, pw) { const x = ((db['public/staff'] || {}).list || []).find(o => o.e === e); if (!x || pw !== '1234') throw { code: 'auth/wrong-password' }; user = { email: e, name: x.n }; authSubs.forEach(f => f(user)); },
     async isStaff() { return true; },
     watchDoc(path, cb) { const s = { run: () => cb(db[path] ? clone(db[path]) : null) }; subs.add(s); setTimeout(s.run, 0); return () => subs.delete(s); },
     watchCol(col, where, cb) { const s = { run: () => cb(docsIn(col).filter(d => match(d.data, where || []))) }; subs.add(s); setTimeout(s.run, 0); return () => subs.delete(s); },
@@ -87,6 +89,9 @@ async function fbStore(pub) {
       catch (e) { if (APPMODE && /popup-blocked|popup-closed-by-user|cancelled-popup-request|operation-not-supported|web-storage/.test((e && e.code) || '')) return A.signInWithRedirect(auth, pv); throw e; }
     },
     async signOut() { await A.signOut(auth); },
+    // PLAN·T와 같은 원장 · 선생님 계정(이름 고르고 비밀번호) — 목록은 PLAN·T 「원장 · 선생님 계정」이 만든 public/staff
+    async staffList() { try { const s = await F.getDoc(ref('public/staff')); return s.exists() ? (s.data().list || []).map(x => ({ e: x.e, n: x.n })) : []; } catch (e) { return []; } },
+    async signInPw(e, pw) { await A.signInWithEmailAndPassword(auth, e, pw); },
     async isStaff(email) {
       if (email === OWNER) return true;
       try { const m = await F.getDoc(ref('members/' + email)); return m.exists() && (m.data().kind || '') !== 'stu'; } catch (e) { return false; }

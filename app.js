@@ -190,7 +190,8 @@ const myNames = () => { const m = meStaff(); return new Set([m && m.name, m && m
 const byTeacher = L => S.teacher === '전체' ? L : L.filter(s => s.teacher === S.teacher);
 const sortName = (a, b) => (a.name || '').localeCompare(b.name || '', 'ko');
 const isOwner = () => S.user && S.user.email === OWNER;
-const meStaff = () => S.user && Object.values(S.staff).find(x => (x.email || '').toLowerCase() === S.user.email.toLowerCase());
+const mailsOf = x => [x.email, ...String(x.email2 || '').split(/[,\s]+/)].map(m => String(m || '').trim().toLowerCase()).filter(Boolean); /* 한 사람이 구글 · PLAN·T 계정 둘을 쓰면 email2 */
+const meStaff = () => S.user && Object.values(S.staff).find(x => mailsOf(x).includes(S.user.email.toLowerCase()));
 // 직원 명단이 비어 있으면 모두 운영진(처음 설정용) · 명단이 생기면 없는 사람은 강사
 const role = () => { if (isOwner()) return 'admin'; if (!S.ready.staff) return 'teacher'; const m = meStaff(); if (m) return m.role || 'teacher'; return Object.keys(S.staff).length ? 'teacher' : 'admin'; };
 const isAdmin = () => role() === 'admin';
@@ -259,6 +260,23 @@ function noData() {
 // ---------- 무동작 자동 로그아웃 (설정 idleMin · 0이면 끔 · 출결 태블릿 화면은 뺌) ----------
 let idleT = 0, idleLast = Date.now();
 ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev => document.addEventListener(ev, () => { idleLast = Date.now(); }, { passive: true }));
+/* 로그인 · PLAN·T와 같은 원장 · 선생님 계정 — 이름 누르고 비밀번호 */
+let gPick = null;
+async function gateStaff() {
+  const L = st && st.staffList ? await st.staffList() : []; const box = $('#gStaff'); if (!box) return;
+  box.hidden = !L.length; $('#gGoogle').classList.toggle('sub', !!L.length); if (!L.length) return;
+  let last = null; try { last = localStorage.getItem('crm_pick'); } catch (e) { }
+  if (!L.some(x => x.e === gPick)) gPick = L.some(x => x.e === last) ? last : (L.length === 1 ? L[0].e : null);
+  $('#gNames').innerHTML = L.map(x => `<button type="button" data-gn="${esc(x.e)}" class="${x.e === gPick ? 'on' : ''}">${esc(x.n)}</button>`).join('');
+}
+async function pwLogin() {
+  const pw = $('#gPw').value; const M = $('#gateMsg');
+  if (!gPick) { M.textContent = '이름을 먼저 눌러 주세요'; return; }
+  if (!pw) { M.textContent = '비밀번호를 넣어 주세요'; return; }
+  M.textContent = '확인 중…';
+  try { await st.signInPw(gPick, pw); $('#gPw').value = ''; M.textContent = ''; }
+  catch (e) { $('#gPw').value = ''; M.textContent = e && e.code === 'auth/too-many-requests' ? '여러 번 틀려서 잠시 막혔어요 · 몇 분 뒤에 다시 해 주세요' : '비밀번호가 달라요 · PLAN·T 비밀번호와 같아요'; }
+}
 let idleMsg = ''; try { if (sessionStorage.getItem('idleOut')) { sessionStorage.removeItem('idleOut'); idleMsg = '오래 손대지 않아 로그아웃했어요 · 다시 들어와 주세요'; } } catch (e) { }
 setInterval(async () => {
   const mins = +((S.meta && S.meta.idleMin) || 0);
@@ -1649,23 +1667,25 @@ function staffDlg(id) {
   const x = id ? S.staff[id] : { role: 'teacher' }, y = (id && S.staffPay[id]) || { employ: EMPLOY[0] };
   if (id && !x) return toast('직원 정보가 없어졌어요');
   dlg(id ? `직원 · ${esc(x.name)}` : '직원 추가', `<div class="grid g2">
-    <label class="f">이름<input type="text" id="sfName" value="${esc(x.name || '')}"></label><label class="f">Google 계정${id && id === x.email ? ' <span class="small">바꾸려면 새로 추가</span>' : ''}<input type="text" id="sfEmail" value="${esc(x.email || '')}" placeholder="예: name@gmail.com" ${id && id === x.email ? 'readonly' : ''}></label>
+    <label class="f">이름<input type="text" id="sfName" value="${esc(x.name || '')}"></label><label class="f">로그인 계정${id && id === x.email ? ' <span class="small">바꾸려면 새로 추가</span>' : ''}<input type="text" id="sfEmail" value="${esc(x.email || '')}" placeholder="Google 메일 또는 PLAN·T 계정" ${id && id === x.email ? 'readonly' : ''}></label>
+    <label class="f">다른 로그인 계정 <span class="small">같은 사람이 계정을 둘 쓰면</span><input type="text" id="sfEmail2" value="${esc(x.email2 || '')}" placeholder="없으면 비워 두기"></label><span></span>
     <label class="f">역할<select id="sfRole">${Object.entries(ROLES).map(([k, t]) => `<option value="${k}" ${x.role === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label class="f">직급<input type="text" id="sfTitle" value="${esc(x.title || '')}" placeholder="예: 원장 · 부원장 · 강사 · 조교"></label>
     <label class="f">맡은 반 (선생님 이름)<select id="sfTeacher"><option value="">없음</option>${optList(teachers(), x.teacherName)}</select></label><label class="f">출퇴근 번호 (4자리)<input type="text" id="sfCode" inputmode="numeric" maxlength="4" value="${esc(x.code || '')}"></label>
     <label class="f">고용 형태<select id="sfEmploy">${optList(EMPLOY, y.employ)}</select></label><label class="f">월 기본급 (원)<input type="number" step="10000" min="0" id="sfBase" value="${esc(y.base || '')}"></label>
     <label class="f">시급 (원)<input type="number" step="10" min="0" id="sfWage" value="${esc(y.wage || '')}" placeholder="수업 · 조교 시간제"></label><label class="f">입사일<input type="date" id="sfJoin" value="${esc(x.joined || today())}"></label>
     <label class="f">퇴사일 <span class="small">넣으면 그날부터 접속이 막힘</span><input type="date" id="sfLeft" value="${esc(x.left || '')}"></label></div>`,
     '<button class="btn dark" type="submit">저장</button>', null, async () => {
-      const email = fv('sfEmail').toLowerCase(), code = fv('sfCode');
+      const email = fv('sfEmail').toLowerCase(), email2 = fv('sfEmail2').toLowerCase(), code = fv('sfCode');
       if (!fv('sfName')) return toast('이름을 적어 주세요');
       if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('계정 주소 모양이 아니에요');
       if (code && !/^\d{4}$/.test(code)) return toast('출퇴근 번호는 숫자 4자리예요');
       if (code && Object.entries(S.staff).some(([k, o]) => k !== id && o.code === code && !o.left)) return toast('같은 출퇴근 번호를 쓰는 직원이 있어요');
-      if (email && Object.entries(S.staff).some(([k, o]) => k !== id && (o.email || '').toLowerCase() === email)) return toast('같은 계정의 직원이 있어요');
+      if (email2 && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email2)) return toast('다른 계정 주소 모양이 아니에요');
+      if ([email, email2].filter(Boolean).some(m => Object.entries(S.staff).some(([k, o]) => k !== id && mailsOf(o).includes(m)))) return toast('같은 계정의 직원이 있어요');
       // 계정이 있으면 계정 주소를 문서 번호로 — 보안 규칙이 이 번호로 역할을 찾음
       const nid = id || (email && okId(email) && !S.staff[email] ? email : newId('m'));
       await save(async () => {
-        await st.set(`${B}/staff/${nid}`, { name: fv('sfName'), email, role: fv('sfRole'), title: fv('sfTitle'), teacherName: fv('sfTeacher'), code, joined: fv('sfJoin'), left: fv('sfLeft') });
+        await st.set(`${B}/staff/${nid}`, { name: fv('sfName'), email, email2, role: fv('sfRole'), title: fv('sfTitle'), teacherName: fv('sfTeacher'), code, joined: fv('sfJoin'), left: fv('sfLeft') });
         await st.set(`${B}/staffPay/${nid}`, { employ: fv('sfEmploy'), base: Math.max(0, Math.round(+fv('sfBase') || 0)), wage: Math.max(0, Math.round(+fv('sfWage') || 0)) });
       }, '저장했어요');
       $('#dlg').close();
@@ -1828,6 +1848,7 @@ function findDlg() {
 document.addEventListener('click', e => { const r = e.target.closest('[data-rt]'); if (!r) return; const k = r.dataset.rt; if (k === 'dm') S.dmOpen = true;
   setTimeout(() => { const el = k === 'dm' ? $('.dmsg') : k === 'fs' ? $('table.fs') : [...document.querySelectorAll('main h2')].find(h => h.textContent.startsWith('나에게 온 할 일')); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 350); });
 document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('dmsg')) S.dmOpen = e.target.open; }, true); // 다시 그려도 펼친 채로
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'gPw') { e.preventDefault(); return pwLogin(); } }, true);
 document.addEventListener('keydown', e => {
   if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || !S.user || $('#dlg').open || S.view === 'kiosk') return;
   const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
@@ -1860,7 +1881,7 @@ setInterval(() => { const b = autoDay; rollDay(); if (b !== autoDay) render(); }
 
 document.addEventListener('click', async e => {
   if (e.target.closest('dialog')) return;
-  const t = e.target.closest('[data-act],[data-actres],[data-open],[data-att],[data-hw],[data-inq],[data-copy],[data-copy-bill],[data-paydlg],[data-unpay],[data-bkx],[data-k],[data-km],[data-kpick],[data-receipt],[data-review],[data-todo],[data-send-content],[data-del-content]');
+  const t = e.target.closest('[data-gn],[data-act],[data-actres],[data-open],[data-att],[data-hw],[data-inq],[data-copy],[data-copy-bill],[data-paydlg],[data-unpay],[data-bkx],[data-k],[data-km],[data-kpick],[data-receipt],[data-review],[data-todo],[data-send-content],[data-del-content]');
   if (!t) return;
   const D = t.dataset, a = D.act;
   if (D.open) return go('student/' + D.open);
@@ -1868,6 +1889,8 @@ document.addEventListener('click', async e => {
   if (D.copy) return copy(D.copy);
   if (D.copyBill) return S.students[D.copyBill] && billRows(S.month)[D.copyBill] ? copy(billText(S.students[D.copyBill])) : toast('학생이나 청구가 없어졌어요 · 화면을 다시 볼게요');
   if (a === 'login') return save(() => st.signIn());
+  if (D.gn !== undefined) { gPick = D.gn; try { localStorage.setItem('crm_pick', gPick); } catch (e2) { } document.querySelectorAll('#gNames button').forEach(b => b.classList.toggle('on', b.dataset.gn === gPick)); return $('#gPw').focus(); }
+  if (a === 'pwLogin') return pwLogin();
   if (a === 'find') return findDlg();
   if (a === 'routine') { try { if (D.v === 'off') localStorage.setItem(ROUTINE_KEY, '1'); else localStorage.removeItem(ROUTINE_KEY); } catch (e) { } return render(); }
   if (a === 'navOpen') { document.body.classList.toggle('navopen'); return nav(); }
@@ -2334,10 +2357,10 @@ function startAdminData() {
   st = await openStore(seed && { [B]: seed.meta, ...Object.fromEntries([...Object.entries(seed.students).map(([k, v]) => [`${B}/students/${k}`, v]), ...(seed.events || []).map(e => [`${B}/events/${e.id}`, e]), ...Object.entries(seed.inq || {}).map(([k, v]) => [`${B}/inq/${k}`, v]), ...Object.entries(seed.bills || {}).map(([k, v]) => [`${B}/bills/${k}`, v])]) });
   if (st.kind === 'mem') window.__store = st;
   st.onUser(async u => {
-    if (!u) { $('#gate').hidden = false; $('#shell').hidden = true; $('#gateMsg').textContent = idleMsg; return; }
+    if (!u) { $('#gate').hidden = false; $('#shell').hidden = true; $('#gateMsg').textContent = idleMsg; gateStaff(); return; }
     if (!(await st.isStaff(u.email))) { $('#gate').hidden = false; $('#shell').hidden = true; $('#gateMsg').textContent = `${u.email} 계정은 아직 허락되지 않았어요 · PLAN·T 설정의 「접속 관리」에서 이 주소를 넣어 주세요`; $('#gateOut').hidden = false; return; }
     let staffL = []; try { staffL = await st.getCol(`${B}/staff`); } catch (e) { }
-    const mine = staffL.find(d => (d.data.email || '').toLowerCase() === u.email.toLowerCase());
+    const mine = staffL.find(d => mailsOf(d.data).includes(u.email.toLowerCase()));
     if (u.email !== OWNER && mine && mine.data.left && mine.data.left <= today()) { $('#gate').hidden = false; $('#shell').hidden = true; $('#gateMsg').textContent = '퇴사 처리된 계정이에요 · 운영진에게 말해 주세요'; $('#gateOut').hidden = false; return; }
     S.user = u; $('#gate').hidden = true; $('#shell').hidden = false;
     if (st.setWho) st.setWho(u.email);
