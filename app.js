@@ -1,10 +1,10 @@
 // 영어발전소 운영 — 문의 · 학생 · 출결 · 수업일지 · 수강료 · 퇴원 · 시험 일정을 한 곳에서
-import { openStore, DEL, OWNER } from './store.js';
-import { parseItems, analyze, analysisHtml, review, reviewHtml } from './naesin.js';
-import { monthCal, weekGrid } from './cal.js';
-import { WD as HWD, SET0 as HW_SET0, CLS0 as HW_CLS0, LEVELS as HW_LV, classes as hwClasses, plan as hwPlan, text as hwText, tally as hwTally, close as hwClose, undo as hwUndo, ymd as hwYmd, result as hwResult, resnap as hwResnap } from './hw.js';
-import { BOOKS0, MONTHS0, books as wpBooks, months as wpMonths, calc as wpCalc, html as wpHtml, wkLabel as wpWk, md as wpMd } from './wplan.js';
-import { LT_G, LT_LV, ltCalc, ltPick, ltComment, ltSms, ltDraw, ltParts } from './lt.js';
+import { openStore, DEL, OWNER } from './store.js?v=1211b';
+import { parseItems, analyze, analysisHtml, review, reviewHtml } from './naesin.js?v=1211b';
+import { monthCal, weekGrid } from './cal.js?v=1211b';
+import { WD as HWD, SET0 as HW_SET0, CLS0 as HW_CLS0, LEVELS as HW_LV, classes as hwClasses, plan as hwPlan, text as hwText, tally as hwTally, close as hwClose, undo as hwUndo, ymd as hwYmd, result as hwResult, resnap as hwResnap } from './hw.js?v=1211b';
+import { BOOKS0, MONTHS0, books as wpBooks, months as wpMonths, calc as wpCalc, html as wpHtml, wkLabel as wpWk, md as wpMd } from './wplan.js?v=1211b';
+import { LT_G, LT_LV, ltCalc, ltPick, ltComment, ltSms, ltDraw, ltParts } from './lt.js?v=1211b';
 
 const B = 'crm/yb';
 const PLANT = 'https://yeongbal-plant.github.io/plant/';

@@ -1,10 +1,10 @@
 // 영어발전소 공개 화면 — 로그인 없이 여는 두 가지
 //  #q            상담 신청 (홈페이지 · 설명회 QR) → crm/yb/inbox 에 들어가고 운영 도구 「문의 · 상담」에 뜸
 //  #s/{링크번호}  학생 · 학부모 화면 → 숙제 · 출결 · 점수 · 시험 범위 · 내신 채점 · 영상(시청 기록) · 등록 정보 · 사진 올리기
-import { openStore } from './store.js';
-import { WHY_OBJ, WHY_SUB, analyze, analysisHtml, reviewHtml } from './naesin.js';
-import { monthCal, weekGrid } from './cal.js';
-import { books as wpBooks, html as wpHtml } from './wplan.js';
+import { openStore } from './store.js?v=1211b';
+import { WHY_OBJ, WHY_SUB, analyze, analysisHtml, reviewHtml } from './naesin.js?v=1211b';
+import { monthCal, weekGrid } from './cal.js?v=1211b';
+import { books as wpBooks, html as wpHtml } from './wplan.js?v=1211b';
 
 const B = 'crm/yb';
 const $ = s => document.querySelector(s);
