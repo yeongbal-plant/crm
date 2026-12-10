@@ -377,3 +377,41 @@ table.ba{width:100%;border-collapse:collapse}table.ba th,table.ba td{padding:9px
 .gnames{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.gnames button{min-height:42px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);font:inherit;font-weight:700;color:var(--ink);cursor:pointer}.gnames button.on{border-color:var(--ink);background:var(--hlbg)}
 #gGoogle.sub{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 #gPw{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:0 12px;font:inherit;font-size:16px;background:var(--card);color:var(--ink)}#gPw:focus{outline:2px solid var(--brand);outline-offset:1px}
+
+/* 시험 전 다시 볼 문항 — 유형 · 시험별 묶음 · 인쇄 (12-08) */
+.rvg{display:flex;flex-direction:column;gap:0;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.rvg > .row{padding-bottom:6px;border-bottom:1px solid var(--line2)}
+.rvi{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-bottom:1px solid var(--line2);min-width:0}.rvi:last-child{border-bottom:0;padding-bottom:0}
+.rvi b{overflow-wrap:anywhere}
+button.pill{border:0;font:inherit;font-size:12px;font-weight:700;cursor:pointer;min-height:32px;padding:4px 10px;white-space:normal;text-align:left}
+.print-only{display:none}
+#printbox{display:none}
+@media print{
+  body[data-print] > *:not(#printbox){display:none !important}
+  body[data-print] #printbox{display:flex;gap:12px;padding:0;background:#fff}
+  #printbox .noprint{display:none !important}
+  #printbox .print-only{display:block}
+  #printbox .rvi{break-inside:avoid}
+}
+/* 방학 완주 계획 (wplan.js · 운영 도구 · 학부모 링크) */
+.wplan .wpks{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.wplan .wpk{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.wplan .wpk b{font-size:24px;line-height:1.2}.wplan .wpk .k{font-size:12px;color:var(--mute)}
+.wplan .wpk.on{background:var(--ink);border-color:var(--ink);color:#fff}.wplan .wpk.on .k,.wplan .wpk.on .small{color:rgba(255,255,255,.8)}
+.wplan .wpr{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-top:1px dashed var(--line)}
+.wplan .wpd{font-size:13px;font-weight:700;color:var(--red)}
+.wplan .wpbar{position:relative;height:10px;border-radius:6px;background:var(--soft)}.wplan .wpbar i{position:absolute;top:0;bottom:0;border-radius:6px;background:var(--ink)}
+.wplan .wpmo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.wplan .wpmo>div{display:flex;flex-direction:column;padding:8px 12px;border-radius:10px;background:var(--soft)}
+.wplan .wpcall{display:flex;flex-direction:column;gap:2px;padding:10px 14px;border-radius:12px;background:var(--hlbg)}.wplan .wpcall b{font-size:18px;color:var(--brandink)}
+.wplan .wpsay{display:flex;flex-direction:column;gap:4px;padding:10px 14px;border-left:4px solid var(--brand);background:var(--soft);border-radius:8px;white-space:pre-wrap}
+#dlg .wpi{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-top:1px dashed var(--line)}#dlg .wpi .wpB{width:100%}
+/* 주간 숙제 */
+.hwtx{white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.55;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0;max-height:440px;overflow:auto}
+.hwck{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.45;white-space:pre-line}
+.hwck input{margin-top:3px;flex:none}
+.hwck:has(input:checked) span{color:var(--mute);text-decoration:line-through}
+.hwli{margin:0;font-size:13.5px;line-height:1.5}
+.hwli.hwdone{color:var(--mute)}
+.hwdays{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px 16px}
+.hwres{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 16px;align-items:start;border-top:1px solid var(--line);padding-top:12px}
+.hwrow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}

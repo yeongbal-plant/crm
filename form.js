@@ -2,8 +2,9 @@
 //  #q            상담 신청 (홈페이지 · 설명회 QR) → crm/yb/inbox 에 들어가고 운영 도구 「문의 · 상담」에 뜸
 //  #s/{링크번호}  학생 · 학부모 화면 → 숙제 · 출결 · 점수 · 시험 범위 · 내신 채점 · 영상(시청 기록) · 등록 정보 · 사진 올리기
 import { openStore } from './store.js';
-import { WHY_OBJ, WHY_SUB, analyze, analysisHtml } from './naesin.js';
+import { WHY_OBJ, WHY_SUB, analyze, analysisHtml, reviewHtml } from './naesin.js';
 import { monthCal, weekGrid } from './cal.js';
+import { books as wpBooks, html as wpHtml } from './wplan.js';
 
 const B = 'crm/yb';
 const $ = s => document.querySelector(s);
@@ -74,6 +75,8 @@ async function studentPage(tok) {
   <section class="hero stu"><h1>${esc(s.name)} 학생</h1><p>${esc(s.sg || ((s.school || '') + ' ' + (s.grade || '')))} · ${esc(s.teacher || '')} 선생님 · ${esc((s.days || []).join('·'))} 수업</p><p class="small" style="color:#AEB3BB">${md(s.updated)} 기준</p></section>
   ${tdyCard(s)}
   ${wkCard(s)}
+  ${s.hwk ? `<section class="card col" id="hwk"><div class="row between"><h2>이번 주 숙제</h2><span class="small">인증 ${s.hwk.done}/${s.hwk.total}</span></div><p class="small">${esc(s.hwk.head)}</p>${s.hwk.days.map(x => `<div class="col" style="gap:2px"><b class="small">${esc(x.d)}</b>${x.items.map(([t, ok]) => `<p class="hwli${ok ? ' hwdone' : ''}">${ok ? '✓' : '○'} ${esc(t).replace(/\n/g, '<br>')}</p>`).join('')}</div>`).join('')}${s.hwk.last ? `<p class="small">지난주 ${esc(s.hwk.last.s.slice(5).replace('-', '/'))} ~ ${esc(s.hwk.last.e.slice(5).replace('-', '/'))} · 숙제 ${s.hwk.last.dn}/${s.hwk.last.tt}${s.hwk.last.w ? ` · 단어 day ${esc(s.hwk.last.w)} ${esc(s.hwk.last.wr || '안 봄')}${s.hwk.last.sc ? ` (${esc(s.hwk.last.sc)})` : ''}` : ''}${s.hwk.last.o ? ` · 구두 ${esc(s.hwk.last.o)}` : ''}</p>` : ''}</section>` : ''}
+  ${s.wplan ? `<section class="card col" id="wpl">${wpHtml(s.wplan.p, wpBooks(s.wplan.books), esc, { mo: s.wplan.mo || [], say: s.wplan.say, by: s.wplan.by, title: `${s.name} · 방학 완주 계획` })}</section>` : ''}
   ${(s.notices || []).length || (s.cal || []).length || (s.cls || []).length ? `<section class="card col" id="ann"><h2>공지 · 학원 일정</h2>
     ${(s.notices || []).map(n => `<p style="white-space:pre-wrap;margin:0">${n.pin ? '<span class="pill p-amb">공지</span> ' : ''}${esc(n.text)}</p>`).join('')}
     ${(s.cls || []).length ? `<div class="list">${s.cls.map(c => `<div><span>${esc(c.name)}${c.room ? ` <span class="small">${esc(c.room)}</span>` : ''}</span><b>${esc((c.days || []).join('·'))} ${esc(c.start)}~${esc(c.end)}</b></div>`).join('')}</div>` : ''}
@@ -105,6 +108,7 @@ async function studentPage(tok) {
     ${(s.pass || []).length ? `<div class="col" style="gap:2px"><b class="small">다음 TEST 통과 기준</b>${s.pass.map(p => `<p class="small">· ${esc(p)}</p>`).join('')}</div>` : ''}
     <p class="small" style="color:var(--mute)">A 도움 없이 설명 · 적용 · B 보완하면 적용 · C 다시 공부 필요</p></section>`; })() : ''}
   ${(s.naesin || []).length ? '<section class="card col" id="nx"></section>' : ''}
+  ${s.nxRv && s.nxRv.n ? `<section class="card col" id="nxrv"><h2>시험 전 다시 볼 문항</h2><p class="small">최근 시험에서 틀린 문항을 유형별로 모았어요 · 시험 전에 이 문항부터 다시 풀어 봐요</p>${reviewHtml(s.nxRv, esc, '유형')}</section>` : ''}
   ${(s.exams || []).length ? `<section class="card col"><h2>다가오는 시험</h2><div class="list">${s.exams.map(x => `<div style="display:block"><b>${esc(x.title)} ${x.d ? md(x.d) : ''}</b><p class="small" style="white-space:pre-wrap">${esc(x.range || '')}</p></div>`).join('')}</div></section>` : ''}
   <section class="card col"><h2>최근 출결 · 점수</h2>
     ${(s.att || []).length ? `<div class="pills">${s.att.map(([d, v, i, o]) => `<span class="pill ${v === '결석' ? 'p-red' : v === '지각' ? 'p-amb' : ''}">${md(d)} ${esc(v)}${i ? ' ' + esc(i) : ''}${o ? '~' + esc(o) : ''}</span>`).join('')}</div>` : '<p class="small">출결 기록이 아직 없어요</p>'}
@@ -157,7 +161,8 @@ async function studentPage(tok) {
 // 학부모 링크를 여러 장으로 — 위 메뉴(홈 · 리포트 · 내신 · 연락 · 자료)로 넘김 · 고른 장은 이 기기에 기억
 const PG = [['home', '홈'], ['rep', '리포트'], ['nx', '내신'], ['talk', '연락'], ['more', '자료 · 정보']];
 const pgOf = el => { const h = (el.querySelector('h2') || {}).textContent || '', id = el.id || '';
-  if (id === 'tdy' || id === 'wk1' || id === 'ann' || /^최근 출결|^다가오는 시험/.test(h)) return 'home'; if (/^주간 학습 리포트|^숙제|^정규 TEST/.test(h)) return 'rep'; if (id === 'nx') return 'nx';
+  if (id === 'wpl') return 'rep';
+  if (id === 'tdy' || id === 'wk1' || id === 'hwk' || id === 'ann' || /^최근 출결|^다가오는 시험/.test(h)) return 'home'; if (/^주간 학습 리포트|^숙제|^정규 TEST/.test(h)) return 'rep'; if (id === 'nx' || id === 'nxrv') return 'nx';
   if (/^톡|^요청/.test(h)) return 'talk'; return 'more'; };
 function pages(s) {
   const box = $('#pub'), secs = [...box.querySelectorAll(':scope > section.card, :scope > form.card')]; secs.forEach(el => el.dataset.pg = pgOf(el));
@@ -238,7 +243,7 @@ function naesin(s, tok, P) {
       <label class="f">작성한 사람<select id="nxWho">${['학생', '어머니', '아버지'].map(x => `<option ${x === who ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
       <div class="row"><button class="btn" type="button" data-nxgo="1">답 고치기</button><button class="btn dark" type="button" data-nxsend style="flex:1;min-height:46px">${sending ? '보내는 중…' : '분석지 보기 · 선생님께 보내기'}</button></div>`;
     } else {
-      box.innerHTML = top + analysisHtml(e, { ans, why }, s.name, s.winterPlan, esc) + `<p class="small" style="color:var(--mute)">선생님께 보냈어요 · 이 기기에서 다시 열어도 보여요</p><button class="btn" type="button" data-nxgo="1" style="align-self:flex-start">다시 채점하기</button>`;
+      box.innerHTML = top + analysisHtml(e, { ans, why }, s.name, s.winterPlan, esc) + (s.wplan ? `<div class="card" style="padding:12px">${wpHtml(s.wplan.p, wpBooks(s.wplan.books), esc, { mo: s.wplan.mo || [], say: s.wplan.say, by: s.wplan.by })}</div>` : '') + `<p class="small" style="color:var(--mute)">선생님께 보냈어요 · 이 기기에서 다시 열어도 보여요</p><button class="btn" type="button" data-nxgo="1" style="align-self:flex-start">다시 채점하기</button>`;
     }
   }
   box.addEventListener('click', async ev => {
