@@ -13,15 +13,15 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
-<link rel="stylesheet" href="app.css?v=1210a">
+<link rel="stylesheet" href="app.css?v=1211a">
 </head>
 <body>
 <div id="gate" hidden>
   <div class="card">
     <div class="brand" style="align-items:center;padding:0"><img class="logo" src="logo.svg" alt="영어발전소" style="width:190px"><span class="plant">운영 · PLAN<i>·</i>T 연결</span></div>
     <p class="small">PLAN·T와 같은 계정으로 들어갑니다</p>
-    <div id="gStaff" class="col" style="gap:8px" hidden><div class="gnames" id="gNames"></div><input type="password" id="gPw" placeholder="비밀번호 (PLAN·T와 같음)" autocomplete="current-password" style="min-height:46px"><button class="btn dark" data-act="pwLogin" style="min-height:46px">들어가기</button></div>
-    <button class="btn dark" data-act="login" id="gGoogle" style="min-height:46px">Google 계정으로 들어가기</button>
+    <div id="gStaff" class="col" style="gap:8px" hidden><b class="small">원장 · 선생님 — 이름 누르고 PLAN·T 비밀번호</b><div class="gnames" id="gNames"></div><input type="password" id="gPw" placeholder="비밀번호 (PLAN·T와 같음)" autocomplete="current-password" style="min-height:46px"><button class="btn dark" data-act="pwLogin" style="min-height:46px">들어가기</button></div>
+    <b class="small" id="gGLabel" hidden>목록에 이름이 없으면 — 구글로 PLAN·T 쓰는 분</b><button class="btn dark" data-act="login" id="gGoogle" style="min-height:46px">Google 계정으로 들어가기</button>
     <p id="gateMsg" class="small" style="color:var(--red)"></p>
     <button class="btn sm ghost" id="gateOut" data-act="logout" hidden>다른 계정으로</button>
   </div>
@@ -39,6 +39,6 @@
 <div id="offline" class="offline" hidden style="position:fixed;top:12px;right:12px;z-index:90"></div>
 <div id="toast" hidden></div>
 <dialog id="dlg"></dialog>
-<script type="module" src="app.js?v=1210a"></script>
+<script type="module" src="app.js?v=1211a"></script>
 </body>
 </html>
