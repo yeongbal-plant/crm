@@ -1,10 +1,10 @@
 // 영어발전소 운영 — 문의 · 학생 · 출결 · 수업일지 · 수강료 · 퇴원 · 시험 일정을 한 곳에서
-import { openStore, DEL, OWNER } from './store.js?v=1211b';
-import { parseItems, analyze, analysisHtml, review, reviewHtml } from './naesin.js?v=1211b';
-import { monthCal, weekGrid } from './cal.js?v=1211b';
-import { WD as HWD, SET0 as HW_SET0, CLS0 as HW_CLS0, LEVELS as HW_LV, classes as hwClasses, plan as hwPlan, text as hwText, tally as hwTally, close as hwClose, undo as hwUndo, ymd as hwYmd, result as hwResult, resnap as hwResnap } from './hw.js?v=1211b';
-import { BOOKS0, MONTHS0, books as wpBooks, months as wpMonths, calc as wpCalc, html as wpHtml, wkLabel as wpWk, md as wpMd } from './wplan.js?v=1211b';
-import { LT_G, LT_LV, ltCalc, ltPick, ltComment, ltSms, ltDraw, ltParts } from './lt.js?v=1211b';
+import { openStore, DEL, OWNER } from './store.js?v=1213a';
+import { parseItems, analyze, analysisHtml, review, reviewHtml } from './naesin.js?v=1213a';
+import { monthCal, weekGrid } from './cal.js?v=1213a';
+import { WD as HWD, SET0 as HW_SET0, CLS0 as HW_CLS0, LEVELS as HW_LV, classes as hwClasses, plan as hwPlan, text as hwText, tally as hwTally, close as hwClose, undo as hwUndo, ymd as hwYmd, result as hwResult, resnap as hwResnap } from './hw.js?v=1213a';
+import { BOOKS0, MONTHS0, books as wpBooks, months as wpMonths, calc as wpCalc, html as wpHtml, wkLabel as wpWk, md as wpMd } from './wplan.js?v=1213a';
+import { LT_G, LT_LV, ltCalc, ltPick, ltComment, ltSms, ltDraw, ltParts } from './lt.js?v=1213a';
 
 const B = 'crm/yb';
 const PLANT = 'https://yeongbal-plant.github.io/plant/';
@@ -956,6 +956,7 @@ VIEWS.student = () => {
       <section class="card col"><h2>학생 정보</h2><div class="list">
         <div><span>신택스</span><b>${esc(s.syntax || '-')}${s.progress ? ' · ' + esc(s.progress) : ''}</b></div><div><span>단어</span><b>${esc(s.vocab || '-')}</b></div>
         <div><span>단어 시험</span><b>${testsOf(s.id).slice(0, 4).map(t => `<span style="color:${t.pct < 60 ? 'var(--red)' : 'inherit'}">${md(t.d)} ${t.score}/${t.total}</span>`).join(' · ') || '-'}</b></div>
+        <div><span>단어 앱 코드</span><b>${esc(s.ecode || '-')}${s.ephone ? ' <span class="small">' + esc(s.ephone) + '</span>' : ''}</b></div>
         <div><span>윈터스쿨</span><b>${esc((s.winter && s.winter.type) || '-')}${s.winter && s.winter.reason ? ' · ' + esc(s.winter.reason) : ''}</b></div>
         <div><span>네이버 후기</span><b>${s.review ? '작성함' : '아직'}</b></div>
         ${Object.entries(prof).map(([k, v]) => `<div style="display:block"><span class="small">${esc(k)}</span><p style="white-space:pre-wrap">${esc(v)}</p></div>`).join('')}
@@ -1532,7 +1533,7 @@ VIEWS.settings = () => {
   const m = S.meta || {};
   return head('설정 · 가져오기', '요금 · 공휴일 · 선생님 · 자료 가져오기') + `
   ${isOwner() ? `<section class="card col"><h2>자료 가져오기</h2><p class="note">영어발전소 시트에서 만든 가져오기 파일(JSON)을 고르면 학생 · 기록 · 상담 · 수강료 · 시험 일정이 한 번에 들어갑니다. 이미 있는 학생 · 상담은 덮어쓰지 않고 빈 칸만 채웁니다. 백업 파일을 고르면 그 시점으로 되돌립니다. 둘 다 시작 전에 지금 자료를 백업 파일로 먼저 받습니다.</p>
-  <div class="row"><label class="btn" style="position:relative">가져오기 파일(JSON) 고르기<input type="file" id="importFile" accept=".json,application/json" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></label><b id="importMsg">${esc(S.importMsg || '')}</b></div></section>` : ''}
+  <div class="row"><label class="btn" style="position:relative">가져오기 파일 고르기 (JSON · 단어 앱 명단 CSV)<input type="file" id="importFile" accept=".json,.csv,application/json,text/csv" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></label><b id="importMsg">${esc(S.importMsg || '')}</b></div></section>` : ''}
   <section class="card col"><div class="row between"><h2>백업</h2>${bkBadge()}</div><p class="note">무료 요금제라 자동 백업이 없어요 · 학생 · 출결 · 수업일지 · 수강료 · 급여 · 톡까지 전부 한 파일로 받아요 · 한 주에 한 번 받아 원장 컴퓨터 · 개인 드라이브에 보관해 주세요 (학생 연락처 · 급여가 다 들어 있어 공유 폴더 · 단톡방에 올리지 않기) · 되돌릴 때는 위 「자료 가져오기」에서 그 파일을 고르면 돼요</p>
   <div class="row"><button class="btn dark" data-act="backup">전체 백업 받기</button><b id="bkMsg">${esc(S.bkMsg || '')}</b></div></section>
   ${S.meta ? `<section class="card col"><h2>기본값</h2><div class="grid g2">
@@ -2383,9 +2384,56 @@ const pathOk = p => typeof p === 'string' && (p === B || (p.startsWith(B + '/') 
 const isEmpty = v => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
 const fillOnly = (cur, f) => { const o = {}; for (const [k, v] of Object.entries(f || {})) if (isEmpty(cur[k]) && !isEmpty(v)) o[k] = v; return o; };
 
+/* PRD108 ① 단어 앱 명단(이름 · 학교 · 학년 · 전화번호 · 코드 · 상태) → 재원생 카드에 ecode · ephone · 파일은 저장하지 않음 */
+function csvRows(t) { const out = []; let row = [], cur = '', q = false; t = t.replace(/^\uFEFF/, ''); for (let i = 0; i < t.length; i++) { const c = t[i]; if (q) { if (c === '"' && t[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; } else if (c === '"') q = true; else if (c === ',') { row.push(cur); cur = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(cur); cur = ''; if (row.some(x => x.trim())) out.push(row); row = []; } else cur += c; } row.push(cur); if (row.some(x => x.trim())) out.push(row); return out; }
+const nmKey = v => String(v || '').replace(/\s+/g, '').replace(/[A-Za-z0-9]+$/, '');
+function codeMatch(txt) {
+  const R = csvRows(txt), h = (R.shift() || []).map(x => x.trim()), ix = k => h.indexOf(k);
+  if ([ '이름', '전화번호', '코드' ].some(k => ix(k) < 0)) return null;
+  const L = live(), M = [], pick = [], none = [], skip = [];
+  for (const r of R) {
+    const name = (r[ix('이름')] || '').trim(), phone = phoneKey(r[ix('전화번호')]), code = (r[ix('코드')] || '').replace(/\s+/g, '').toUpperCase(), stt = ix('상태') >= 0 ? (r[ix('상태')] || '').trim() : '사용', sch = ix('학교') >= 0 ? (r[ix('학교')] || '').trim() : '';
+    if (!name || !/^[A-Z0-9]{4,8}$/.test(code)) { skip.push({ name: name || '(빈 이름)', why: '코드 모양 다름' }); continue; }
+    if (stt !== '사용' || sch === '강사') { skip.push({ name, why: stt !== '사용' ? stt : '강사' }); continue; }
+    const c = L.filter(s => nmKey(s.name) === nmKey(name)), byPh = c.filter(s => phone.length >= 9 && (phoneKey(s.parentPhone) === phone || phoneKey(s.ephone) === phone));
+    const row = { name, phone, code };
+    if (c.length === 1 && nmKey(name) === String(name).replace(/\s+/g, '')) M.push(Object.assign(row, { id: c[0].id }));
+    else if (byPh.length === 1) M.push(Object.assign(row, { id: byPh[0].id }));
+    else if (c.length) pick.push(Object.assign(row, { cand: c.map(s => s.id) }));
+    else none.push(row);
+  }
+  const used = new Set(M.map(x => x.id));
+  return { M, pick, none, skip, only: L.filter(s => !used.has(s.id) && !s.ecode && !pick.some(p => p.cand.includes(s.id))).map(s => s.id) };
+}
+function importCodes(txt, msg) {
+  const r = codeMatch(txt); msg.textContent = '';
+  if (!r) { msg.textContent = '단어 앱 명단이 아니에요 · 이름 · 전화번호 · 코드 칸이 있어야 해요'; return; }
+  const same = r.M.filter(x => S.students[x.id].ecode === x.code).length, chg = r.M.filter(x => S.students[x.id].ecode && S.students[x.id].ecode !== x.code).length;
+  const nm = id => esc(S.students[id].name) + ' <span class="small">' + esc([S.students[id].school, S.students[id].grade].filter(Boolean).join(' ')) + '</span>';
+  dlg('단어 앱 명단 넣기', `<ul class="pts">
+    <li>짝 찾음 <b>${r.M.length}명</b>${same ? ` · 그대로 ${same}` : ''}${chg ? ` · <b>코드 바뀜 ${chg}</b>` : ''}</li>
+    ${r.pick.length ? `<li>직접 고르기 <b>${r.pick.length}명</b> — 같은 이름이 둘 이상이에요</li>` : ''}
+    ${r.none.length ? `<li>운영 도구에 없음 ${r.none.length}명 — ${r.none.map(x => esc(x.name)).join(' · ')}</li>` : ''}
+    ${r.skip.length ? `<li class="small">건너뜀 ${r.skip.length} — ${r.skip.map(x => esc(x.name) + '(' + esc(x.why) + ')').join(' · ')}</li>` : ''}
+    ${r.only.length ? `<li class="small">운영 도구에만 있는 재원생 ${r.only.length}명 — ${r.only.map(id => esc(S.students[id].name)).join(' · ')}</li>` : ''}
+    <li class="small">이 파일은 저장하지 않아요 · 학생 카드에 코드와 단어 앱 번호만 넣어요 · 학부모 링크에는 안 보여요</li></ul>
+    ${r.pick.map((x, i) => `<label class="f">${esc(x.name)} <span class="small">${esc(x.phone.replace(/(\d{3})(\d+)(\d{4})/, '$1-$2-$3'))}</span><select data-pick="${i}"><option value="">건너뜀</option>${x.cand.map(id => `<option value="${esc(id)}">${nm(id).replace(/<[^>]+>/g, '')}</option>`).join('')}</select></label>`).join('')}`,
+    `<button type="button" class="btn dark" data-x="go">저장</button>`, async b => {
+      if (b.dataset.x !== 'go') return;
+      const W = r.M.slice(); document.querySelectorAll('#dlg [data-pick]').forEach(el => { const x = r.pick[+el.dataset.pick]; if (el.value && x) W.push(Object.assign({}, x, { id: el.value })); });
+      const seen = new Map(); for (const x of W) seen.set(x.id, (seen.get(x.id) || 0) + 1);
+      const dup = [...seen].filter(([, n]) => n > 1).map(([id]) => S.students[id].name); if (dup.length) return toast(`한 학생에게 코드 두 개 · ${dup.join(' · ')} · 다시 골라 주세요`);
+      const ops = W.filter(x => S.students[x.id].ecode !== x.code || phoneKey(S.students[x.id].ephone) !== x.phone).map(x => ({ path: `${B}/students/${x.id}`, data: { ecode: x.code, ephone: x.phone }, merge: true }));
+      $('#dlg').close(); if (!ops.length) { msg.textContent = '바뀐 것이 없어요 · 이미 다 들어와 있어요'; return; }
+      try { msg.textContent = `${ops.length}명 쓰는 중…`; await st.batch(ops); msg.textContent = `단어 앱 코드 넣음 · ${ops.length}명`; toast('단어 앱 코드 넣기 끝'); }
+      catch (e) { console.error(e); msg.textContent = '쓰지 못했어요 · ' + (e.code || e.message || ''); }
+    });
+}
 async function importFile(f) {
   const msg = { set textContent(t) { S.importMsg = t; const el = $('#importMsg'); if (el) el.textContent = t; } }; msg.textContent = '읽는 중…';
-  let J; try { J = JSON.parse(await f.text()); } catch (e) { msg.textContent = 'JSON 파일이 아니에요'; return; }
+  const txt = await f.text();
+  if (/^\uFEFF?"?이름"?,/.test(txt)) return importCodes(txt, msg); /* 단어 앱 「학생 코드 관리」 내려받기 (PRD108) */
+  let J; try { J = JSON.parse(txt); } catch (e) { msg.textContent = 'JSON 파일이 아니에요'; return; }
   if (J && J.backup) return restoreFile(J, msg);
   if (J.patch && J.patch.students) {
     // 고치기 파일 — 적힌 칸만 바꾸고 나머지(직접 고친 내용)는 그대로
