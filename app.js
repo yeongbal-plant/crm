@@ -1,10 +1,10 @@
 // 영어발전소 운영 — 문의 · 학생 · 출결 · 수업일지 · 수강료 · 퇴원 · 시험 일정을 한 곳에서
-import { openStore, DEL, OWNER } from './store.js?v=1213a';
-import { parseItems, analyze, analysisHtml, review, reviewHtml } from './naesin.js?v=1213a';
-import { monthCal, weekGrid } from './cal.js?v=1213a';
-import { WD as HWD, SET0 as HW_SET0, CLS0 as HW_CLS0, LEVELS as HW_LV, classes as hwClasses, plan as hwPlan, text as hwText, tally as hwTally, close as hwClose, undo as hwUndo, ymd as hwYmd, result as hwResult, resnap as hwResnap } from './hw.js?v=1213a';
-import { BOOKS0, MONTHS0, books as wpBooks, months as wpMonths, calc as wpCalc, html as wpHtml, wkLabel as wpWk, md as wpMd } from './wplan.js?v=1213a';
-import { LT_G, LT_LV, ltCalc, ltPick, ltComment, ltSms, ltDraw, ltParts } from './lt.js?v=1213a';
+import { openStore, DEL, OWNER } from './store.js?v=1213b';
+import { parseItems, analyze, analysisHtml, review, reviewHtml } from './naesin.js?v=1213b';
+import { monthCal, weekGrid } from './cal.js?v=1213b';
+import { WD as HWD, SET0 as HW_SET0, CLS0 as HW_CLS0, LEVELS as HW_LV, classes as hwClasses, plan as hwPlan, text as hwText, tally as hwTally, close as hwClose, undo as hwUndo, ymd as hwYmd, result as hwResult, resnap as hwResnap } from './hw.js?v=1213b';
+import { BOOKS0, MONTHS0, books as wpBooks, months as wpMonths, calc as wpCalc, html as wpHtml, wkLabel as wpWk, md as wpMd } from './wplan.js?v=1213b';
+import { LT_G, LT_LV, ltCalc, ltPick, ltComment, ltSms, ltDraw, ltParts } from './lt.js?v=1213b';
 
 const B = 'crm/yb';
 const PLANT = 'https://yeongbal-plant.github.io/plant/';
@@ -107,6 +107,134 @@ function weekBrief(s, W) {
 }
 const briefMsg = (s, W) => { const b = W.brief; return `[${ORG()}] ${s.name} 학생 ${md(W.mon)}~${md(W.sun)} 한 주 정리\n${b.line || '이번 주 기록이 아직 없어요'}` + (b.good.length ? '\n\n잘한 점\n' + b.good.map(x => '- ' + x).join('\n') : '') + (b.next.length ? '\n\n다음 주 할 일\n' + b.next.map((x, i) => `${i + 1}. ${x}`).join('\n') : '') + (b.memo.length ? '\n\n선생님 한마디\n' + b.memo.map(m => `- ${m[1]}`).join('\n') : ''); };
 const briefHtml = b => `${b.line ? `<b>${esc(b.line)}</b>` : '<span class="small">이번 주 기록이 아직 없어요</span>'}<div class="brief"><div class="col" style="gap:4px"><span class="label">잘한 점</span>${b.good.length ? b.good.map(x => `<span class="bg">${esc(x)}</span>`).join('') : '<span class="small">-</span>'}</div><div class="col" style="gap:4px"><span class="label">다음 주 할 일</span>${b.next.length ? b.next.map((x, i) => `<span class="bn"><i>${i + 1}</i>${esc(x)}</span>`).join('') : '<span class="small">이대로 이어 가요</span>'}</div>${b.memo.length ? `<div class="col" style="gap:4px"><span class="label">선생님 한마디</span>${b.memo.map(m => `<span>「${esc(m[1])}」 <span class="small">${md(m[0])}</span></span>`).join('')}</div>` : ''}</div>`;
+// 상담 리포트 한 장 — 학생 카드에서 기간(이번 달 · 지난달 · 방학 · 직접)을 고르면 출결 · 숙제 · 단어 · 정규 TEST · 내신 채점 · 벌점의 그 기간 값과 앞 기간 대비 변화
+// 잘한 점 · 보완할 점은 기록에서 저절로(선생님이 고침 · 고친 글은 이 화면에서만 · 저장 안 함) · 인쇄는 이 카드만 · 학부모 문구 복사 (12-13)
+const RPT_K = ['이번 달', '지난달', '방학', '직접'];
+const monEnd = m => shift(nextYm(m) + '-01', -1);
+const dDiff = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 864e5);
+// 방학 — 「시험 · 방학」 표의 여름 · 겨울 칸(「7/22-8/10」 · 「2026. 12. 31-」 · 「1/8-」)과 학생 방학 완주 계획 중 이미 시작한 가장 최근 것 · 끝 날짜가 없으면 시작 + 40일 · 오늘을 넘으면 오늘까지
+function vacOf(s) {
+  const t = today(), y = +t.slice(0, 4), out = [], p2 = n => String(n).padStart(2, '0');
+  const mk = (Y, m, d) => m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${Y}-${p2(m)}-${p2(d)}` : '';
+  const add = (label, str) => {
+    const [a, b = ''] = String(str || '').split(/[-~]/), A = (a.match(/\d+/g) || []).map(Number), E = (b.match(/\d+/g) || []).map(Number); if (A.length < 2) return;
+    const [m, d] = A.slice(-2);
+    (A.length >= 3 ? [A[0]] : [y - 1, y, y + 1]).forEach(Y => { const from = mk(Y, m, d); if (!from) return; let to = shift(from, 40); if (E.length >= 2) { const [m2, d2] = E.slice(-2); to = mk(E.length >= 3 ? E[0] : m2 < m ? Y + 1 : Y, m2, d2); } if (to && to >= from) out.push({ label, from, to }); });
+  };
+  const c = ((S.meta && S.meta.schoolCal) || []).find(c => c.school && String(s.school || '').startsWith(c.school));
+  if (c) { add('여름방학', c.summer); add('겨울방학', c.winter); }
+  if (s.wplan && isDate(s.wplan.start) && isDate(s.wplan.end) && s.wplan.start <= s.wplan.end) out.push({ label: '방학 완주 계획', from: s.wplan.start, to: s.wplan.end });
+  const v = out.filter(x => x.from <= t).sort((a, b) => b.from.localeCompare(a.from))[0];
+  return v ? { ...v, to: v.to > t ? t : v.to } : null;
+}
+const rptSt = s => { if (!S.rpt || S.rpt.sid !== s.id) S.rpt = { sid: s.id, k: '이번 달', from: '', to: '', ed: {} }; return S.rpt; };
+// 기간 · 앞 기간 — 달은 앞 달 전체 · 방학 · 직접은 바로 앞 같은 날수
+function rptRange(s) {
+  const o = rptSt(s), t = today(), m = ym(t); let r;
+  if (o.k === '지난달') { const p = prevYm(m); r = { from: p + '-01', to: monEnd(p), pf: prevYm(p) + '-01', pt: monEnd(prevYm(p)), label: ymLabel(p), pl: ymLabel(prevYm(p)) }; }
+  else if (o.k === '방학') { const v = vacOf(s); if (!v) return { o, none: `${sch(s) || '학교'} 방학 날짜가 없어요 · 「시험 · 방학」 표에 넣거나 「직접」으로 고르세요` }; r = { from: v.from, to: v.to, label: v.label }; }
+  else if (o.k === '직접') { if (!isDate(o.from) || !isDate(o.to) || o.from > o.to || o.from > t) return { o, none: '시작 · 끝 날짜를 고르세요 (시작이 끝보다 앞 · 오늘까지)' }; r = { from: o.from, to: o.to > t ? t : o.to, label: '고른 기간' }; }
+  else r = { from: m + '-01', to: t, pf: prevYm(m) + '-01', pt: monEnd(prevYm(m)), label: ymLabel(m), pl: ymLabel(prevYm(m)) };
+  if (!r.pf) { const n = dDiff(r.from, r.to) + 1; r.pt = shift(r.from, -1); r.pf = shift(r.from, -n); r.pl = '바로 앞 ' + n + '일'; }
+  return { o, ...r, key: r.from + '|' + r.to };
+}
+// 출결 · 수업일지는 최근 45일만 구독 중이라 그보다 앞이 들어가면 그 기간만 한 번 더 읽음
+function rptSrc(r) {
+  if (r.pf >= shift(today(), -44)) return { att: S.att, journal: S.journal, tests: S.tests };
+  const k = r.pf + '|' + r.to, c = (S.rptD || (S.rptD = {}))[k];
+  if (!c) {
+    S.rptD[k] = { loading: true }; const w = [['d', '>=', r.pf], ['d', '<=', r.to]];
+    Promise.all(['att', 'journal', 'tests'].map(col => st.getCol(`${B}/${col}`, w).then(L => Object.fromEntries(L.map(x => [x.id, x.data])))))
+      .then(([att, journal, tests]) => { S.rptD[k] = { att, journal, tests }; render(); }).catch(e => { S.rptD[k] = { err: String((e && e.message) || e) }; render(); });
+    return null;
+  }
+  if (c.loading) return null; if (c.err) return c;
+  return { att: { ...c.att, ...S.att }, journal: { ...c.journal, ...S.journal }, tests: { ...c.tests, ...S.tests } };
+}
+function rptStat(s, D, from, to) {
+  const inR = d => d >= from && d <= to, P = pen(), att = { n: 0, ab: 0, lt: 0, mk: 0 }, hw = { 완료: 0, 부분: 0, 미완: 0 }, words = [], rts = [], nx = [], seen = new Set(); let pp = 0;
+  Object.entries(D.att).forEach(([d, a]) => { const v = inR(d) && (a.marks || {})[s.id]; if (!v) return; if (v === '보충') return att.mk++; att.n++; if (v === '결석') { att.ab++; if (!absFree((a.why || {})[s.id])) pp += +P.결석 || 0; } if (v === '지각') { att.lt++; pp += +P.지각 || 0; } });
+  Object.entries(D.journal).forEach(([d, j]) => { const h = inR(d) && ((j.rows || {})[s.id] || {}).hw; if (h && hw[h] !== undefined) { hw[h]++; if (h === '미완') pp += +P.숙제미완 || 0; } });
+  Object.entries(D.tests).forEach(([d, t]) => { if (!inR(d)) return; const w = (t.rows || {})[s.id]; if (w != null && w !== '' && +t.total) words.push(+w / +t.total * 100); const x = (t.rt || {})[s.id]; if (x && Object.keys(x.g || {}).length) { const res = rtResult(x.g); rts.push({ d, g: x.g, total: rtTotal(x.g), res }); if (res === '재시험') pp += +P.재시험 || 0; } });
+  nxSubs(s).forEach(x => { if (seen.has(x.eid)) return; seen.add(x.eid); const e = S.nexam[x.eid], d = nxDay(e, x); if (!d || !inR(d)) return; const a = analyze(e, x); if (a.max) nx.push({ t: e.title, d, pct: Math.round(a.got / a.max * 100), types: a.types }); });
+  const avg = L => L.length ? Math.round(L.reduce((a, b) => a + b, 0) / L.length) : null, hn = hw.완료 + hw.부분 + hw.미완, pts = rts.map(x => RT_PT[x.total]).filter(Boolean), pa = pts.length ? pts.reduce((a, b) => a + b, 0) / pts.length : 0;
+  return { att, hw, hn, hwPct: hn ? Math.round(hw.완료 / hn * 100) : null, word: avg(words), wordN: words.length, rts, rtPass: rts.length ? Math.round(rts.filter(x => x.res === '통과').length / rts.length * 100) : null, rtAvg: pa ? (pa >= 2.6 ? 'A' : pa >= 1.8 ? 'B' : 'C') : '', nx, nxPct: avg(nx.map(x => x.pct)), pen: pp, any: att.n + att.mk + hn + words.length + rts.length + nx.length > 0 };
+}
+// 한 줄씩 — v 그 기간 값(없으면 기록 없음) · sub 풀이 · d 앞 기간 대비 [글, 좋음/나쁨/같음]
+function rptRows(c, p) {
+  const cmp = (a, b, u, low) => a == null ? null : b == null ? ['앞 기간 기록 없음', ''] : a === b ? ['앞 기간과 같음', ''] : [`앞 기간 ${b}${u === '%p' ? '%' : u} → ${a > b ? '▲' : '▼'}${Math.abs(a - b)}${u}`, (a > b) !== !!low ? 'up' : 'dn'];
+  const pc = penCard(c.pen);
+  return [
+    { k: '출결', v: c.att.n ? `출석 ${c.att.n - c.att.ab}/${c.att.n}` : null, sub: `결석 ${c.att.ab} · 지각 ${c.att.lt}${c.att.mk ? ` · 보충 ${c.att.mk}` : ''}`, d: cmp(c.att.n ? c.att.ab + c.att.lt : null, p.att.n ? p.att.ab + p.att.lt : null, '번', 1), dk: '결석 · 지각' },
+    { k: '숙제 완료율', v: c.hwPct == null ? null : c.hwPct + '%', sub: `완료 ${c.hw.완료} · 부분 ${c.hw.부분} · 미완 ${c.hw.미완}`, d: cmp(c.hwPct, p.hwPct, '%p') },
+    { k: '단어 평균', v: c.word == null ? null : c.word + '%', sub: `${c.wordN}번 본 평균`, d: cmp(c.word, p.word, '%p') },
+    { k: '정규 TEST', v: c.rts.length ? `통과 ${c.rts.filter(x => x.res === '통과').length}/${c.rts.length}` : null, sub: c.rts.length > 1 ? `종합 평균 ${c.rtAvg} · 차례로 ${c.rts.map(x => x.total).join(' ')}` : `종합 ${c.rtAvg}`, d: cmp(c.rtPass, p.rtPass, '%p'), dk: '통과율' },
+    { k: '내신 · 학원 TEST', v: c.nxPct == null ? null : c.nxPct + '%', sub: c.nx.map(x => `${x.t} ${x.pct}%`).slice(0, 3).join(' · '), d: cmp(c.nxPct, p.nxPct, '%p'), dk: '점수 비율' },
+    { k: '벌점', v: c.any ? `${c.pen}점${pc && pc[0] !== '옐로카드 직전' ? ' · ' + pc[0] : ''}` : null, sub: `한 달 ${pen().yellow}점 옐로카드 · ${pen().red}점 레드카드`, d: cmp(c.any ? c.pen : null, p.any ? p.pen : null, '점', 1) }
+  ];
+}
+// 잘한 점 · 보완할 점 — 기록에서 저절로 (잘한 점 4줄 · 보완할 점 5줄까지)
+function rptAuto(s, c, p) {
+  const good = [], fix = [], up = (a, b) => a != null && b != null ? a - b : null;
+  if (c.att.n && !c.att.ab && !c.att.lt) good.push(`결석 · 지각 없이 ${c.att.n}번 수업에 다 왔어요`);
+  if (c.att.ab) fix.push(`결석 ${c.att.ab}번 · 빠진 수업은 보충으로 채워요`);
+  if (c.att.lt >= 2) fix.push(`지각 ${c.att.lt}번 · 수업 10분 전 도착을 목표로 해요`);
+  const dh = up(c.hwPct, p.hwPct);
+  if (c.hwPct != null && c.hwPct >= 90) good.push(`숙제 완료율 ${c.hwPct}%${dh > 0 ? ` · 앞 기간보다 ${dh}%p 올랐어요` : ''}`);
+  else if (dh != null && dh >= 10) good.push(`숙제 완료율이 앞 기간보다 ${dh}%p 올랐어요 (${c.hwPct}%)`);
+  if (c.hwPct != null && c.hwPct < 80) fix.push(`숙제 완료율 ${c.hwPct}% · ${rtFix().routine}`);
+  const dw = up(c.word, p.word);
+  if (c.word != null && (c.word >= 90 || dw >= 10)) good.push(`단어 평균 ${c.word}%${dw >= 10 ? ` · 앞 기간보다 ${dw}%p 올랐어요` : ''}`);
+  if (c.word != null && c.word < 70) fix.push(`단어 평균 ${c.word}% · 틀린 단어만 모아 하루 두 번 보고 재시험`);
+  const nA = {}, nC = {}; c.rts.forEach(x => Object.entries(x.g).forEach(([k, v]) => { if (v === 'A') nA[k] = (nA[k] || 0) + 1; if (v === 'C') nC[k] = (nC[k] || 0) + 1; }));
+  Object.entries(nA).filter(([, n]) => n * 2 >= c.rts.length).sort((a, b) => b[1] - a[1]).slice(0, 2).forEach(([k]) => good.push(`정규 TEST ${k} · ${RT_GOOD[k] || '잘하고 있어요'}`));
+  Object.entries(nC).filter(([, n]) => n * 2 >= c.rts.length).sort((a, b) => b[1] - a[1]).slice(0, 2).forEach(([k, n]) => fix.push(`정규 TEST ${k} C ${n}번 · ${(RT_TIP[k] || {}).C || '다음 수업 전에 이 부분을 다시 공부해요'}`));
+  const ty = {}; c.nx.forEach(x => (x.types || []).forEach(t => { const o = ty[t.k] || (ty[t.k] = { got: 0, max: 0 }); o.got += t.got; o.max += t.max; }));
+  const tw = Object.entries(ty).map(([k, v]) => ({ k, r: v.max ? Math.round(v.got / v.max * 100) : 100 })).sort((a, b) => a.r - b.r);
+  const dn = up(c.nxPct, p.nxPct);
+  if (c.nxPct != null && (c.nxPct >= 85 || dn >= 10)) good.push(`내신 · 학원 TEST ${c.nxPct}%${dn >= 10 ? ` · 앞 기간보다 ${dn}%p 올랐어요` : ''}`);
+  if (tw.length && tw[0].r < 60) fix.push(`「${tw[0].k}」 정답률 ${tw[0].r}% · 시험 전 다시 볼 문항부터 풀어요`);
+  if (c.any && p.any && p.pen > 0 && c.pen < p.pen) good.push(`벌점이 앞 기간 ${p.pen}점에서 ${c.pen}점으로 줄었어요`);
+  const pc = penCard(c.pen); if (pc && pc[0] !== '옐로카드 직전') fix.push(`벌점 ${c.pen}점(${pc[0]}) · 지각 · 숙제부터 챙겨요`);
+  [[dh, '숙제 완료율'], [dw, '단어 평균'], [dn, '내신 · 학원 TEST']].forEach(([v, k]) => { if (v != null && v <= -10) fix.push(`${k} · 앞 기간보다 ${-v}%p 내려갔어요 · 상담 때 이유를 같이 봐요`); });
+  return { good: good.slice(0, 4), fix: fix.slice(0, 5) };
+}
+// 지금 보이는 글 — 선생님이 고친 것이 있으면 그것 · 없으면 자동
+function rptText(s, r, c, p) {
+  const a = rptAuto(s, c, p), e = rptSt(s).ed[r.key] || {}, ln = v => String(v).split('\n').map(x => x.replace(/^[-·•]\s*/, '').trim()).filter(Boolean);
+  return { good: e.good != null ? ln(e.good) : a.good, fix: e.fix != null ? ln(e.fix) : a.fix, memo: String(e.memo || '').trim(), edited: Object.keys(e).length > 0, auto: a };
+}
+const rptPer = r => `${md(r.from)} ~ ${md(r.to)}`;
+function rptMsg(s, r, rows, T) {
+  const L = rows.filter(x => x.v).map(x => `- ${x.k} ${x.v}${x.d && x.d[1] ? ` (${x.d[0]})` : ''}`);
+  return `[${ORG()}] ${s.name} 학생 상담 리포트\n${r.label} · ${rptPer(r)}` + (L.length ? '\n\n' + L.join('\n') : '\n\n이 기간 기록이 아직 없어요') +
+    (T.good.length ? '\n\n잘한 점\n' + T.good.map(x => '- ' + x).join('\n') : '') + (T.fix.length ? '\n\n보완할 점\n' + T.fix.map((x, i) => `${i + 1}. ${x}`).join('\n') : '') + (T.memo ? `\n\n선생님 한마디\n${T.memo}` : '');
+}
+const rptGrid = rows => `<div class="rptg">${rows.map(x => `<div><span class="label">${esc(x.k)}</span>${x.v ? `<b>${esc(x.v)}</b><span class="small">${esc(x.sub)}</span>${x.d ? `<span class="rd ${x.d[1]}">${x.dk && x.d[1] ? esc(x.dk) + ' · ' : ''}${esc(x.d[0])}</span>` : ''}` : '<b class="none">기록 없음</b>'}</div>`).join('')}</div>`;
+function rptCard(s) {
+  const r = rptRange(s), o = r.o;
+  const top = `<div class="row between"><h2>상담 리포트 한 장 <span class="small">${r.none ? '' : `${esc(r.label)} ${rptPer(r)} · 앞 기간 ${esc(r.pl)} 대비`}</span></h2><span class="row noprint"><button class="btn sm" data-act="rptPrint"${r.none ? ' disabled' : ''}>인쇄</button><button class="btn sm" data-act="rptCopy"${r.none ? ' disabled' : ''}>학부모 문구 복사</button></span></div>
+  <div class="row noprint" style="gap:8px;flex-wrap:wrap"><div class="seg" role="group" aria-label="리포트 기간">${RPT_K.map(k => `<button type="button" data-act="rptK" data-v="${k}" class="${o.k === k ? 'on' : ''}">${k}</button>`).join('')}</div>${o.k === '직접' ? `<span class="row" style="gap:6px;flex-wrap:nowrap"><input type="date" data-rpt="from" value="${esc(o.from)}" max="${today()}" aria-label="시작 날짜"><span>~</span><input type="date" data-rpt="to" value="${esc(o.to)}" max="${today()}" aria-label="끝 날짜"></span>` : ''}</div>`;
+  const wrap = h => `<section class="card col" id="rpt">${top}${h}</section>`;
+  S.rptView = null;
+  if (r.none) return wrap(`<p class="empty">${esc(r.none)}</p>`);
+  const D = rptSrc(r); if (!D) return wrap('<p class="small">지난 기록을 불러오는 중…</p>'); if (D.err) return wrap(`<p class="small" style="color:var(--red)">기록을 읽지 못했어요 · ${esc(D.err)}</p>`);
+  const c = rptStat(s, D, r.from, r.to), p = rptStat(s, D, r.pf, r.pt), rows = rptRows(c, p), T = rptText(s, r, c, p);
+  S.rptView = { sid: s.id, r, c, p, rows };
+  return wrap(`${rptGrid(rows)}
+  <div class="grid g2 noprint"><label class="f">잘한 점 <span class="small">기록에서 저절로 · 한 줄에 하나 · 고쳐도 됨</span><textarea data-rpt="good" rows="5" maxlength="600">${esc(T.good.join('\n'))}</textarea></label><label class="f">보완할 점 <span class="small">한 줄에 하나</span><textarea data-rpt="fix" rows="5" maxlength="600" placeholder="기록에서 찾은 보완할 점 없음 · 필요하면 적어요">${esc(T.fix.join('\n'))}</textarea></label></div>
+  <label class="f noprint">선생님 한마디 <span class="small">비우면 안 나감</span><textarea data-rpt="memo" rows="2" maxlength="300" placeholder="상담 때 전할 말">${esc(T.memo)}</textarea></label>
+  <p class="small noprint">고친 글은 이 화면에서만 쓰여요(저장 안 함) · 기간을 바꾸면 자동 문장으로 돌아가요${T.edited ? ' · <button class="btn sm ghost" data-act="rptReset">자동 문장으로 되돌리기</button>' : ''}</p>`);
+}
+// 인쇄용 한 장 — 이 카드만 (고친 문장 · 한마디 그대로)
+function rptPrintHtml(s, v) {
+  const T = rptText(s, v.r, v.c, v.p);
+  return `<div class="row between"><h2>${esc(s.name)} · ${esc(sg(s))} 상담 리포트</h2><span class="small">${esc(ORG())} · ${md(today())} 뽑음</span></div>
+  <p class="small">${esc(v.r.label)} ${rptPer(v.r)} · 앞 기간(${esc(v.r.pl)} ${md(v.r.pf)} ~ ${md(v.r.pt)}) 대비 · 담당 ${esc(s.teacher || '-')}</p>
+  ${rptGrid(v.rows)}
+  <div class="brief" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="col" style="gap:4px"><span class="label">잘한 점</span>${T.good.length ? T.good.map(x => `<span class="bg">${esc(x)}</span>`).join('') : '<span class="small">-</span>'}</div><div class="col" style="gap:4px"><span class="label">보완할 점</span>${T.fix.length ? T.fix.map((x, i) => `<span class="bn"><i>${i + 1}</i>${esc(x)}</span>`).join('') : '<span class="small">-</span>'}</div></div>
+  ${T.memo ? `<div class="memo"><b>선생님 한마디</b> ${esc(T.memo)}</div>` : ''}`;
+}
 function rtMsg(s, x) {
   const tips = rtTips(x.g);
   return `[${ORG()}] ${s.name} 학생 ${md(x.d)} 정규 TEST 결과입니다.\n${x.range ? x.range + ' · ' : ''}종합 ${x.total} (${x.result})\n` +
@@ -943,6 +1071,7 @@ VIEWS.student = () => {
   ${s.status === '퇴원' && s.exit ? `<div class="card col" style="background:var(--redbg);border-color:transparent"><b>퇴원 ${esc(s.exit.d || s.exit.month || '')} · ${esc(s.exit.category || '')}</b><p class="x" style="white-space:pre-wrap">${esc(s.exit.reason || '')}</p>${s.exit.fix ? `<p class="small">개선할 점 · ${esc(s.exit.fix)}</p>` : ''}</div>` : ''}
       ${s.status === '재원' ? goalCard(s) : ''}
       ${(() => { const off = S.planOff || 0, mon = shift(monOf(today()), -7 * off), W = weekSum(s, mon); return `<section class="card col"><div class="row between"><h2>주간 학습 플래너 <span class="small">${md(W.mon)} ~ ${md(W.sun)} · 계획(반 숙제) 대 실제</span></h2><span class="row" style="gap:4px"><button class="btn sm ghost" data-act="planOff" data-v="1">‹ 지난주</button>${off ? '<button class="btn sm ghost" data-act="planOff" data-v="0">이번 주</button>' : ''}</span></div>${weekGrid(W.grid, esc, today())}<p class="small">회색 칸 = 그날 반 숙제 · 초록 완료 · 노랑 부분 · 지각 · 빨강 미완 · 결석 · 재시험</p><div class="weekone"><div class="row between"><h2>이번 주 한 장 <span class="small">기록에서 저절로 · 학부모 링크 리포트에도 같은 내용</span></h2><button class="btn sm" data-copy="${esc(briefMsg(s, W))}">카톡 문구 복사</button></div>${briefHtml(W.brief)}</div></section>`; })()}
+      ${rptCard(s)}
   <div class="split">
     <div class="col">
     <section class="card col"><div class="row between"><h2>기록 한 줄</h2><span class="small">문의 · 등록 · 상담 · 결석 · 결제 · 퇴원</span></div>
@@ -1847,6 +1976,12 @@ async function save(fn, ok) {
 }
 const by = () => (S.user && S.user.name) || '';
 function addEvent(sid, t, x, d = today(), more = {}) { const id = newId('e'); return st.set(`${B}/events/${id}`, { ...more, sid, t, x, d, by: by(), at: Date.now() }).then(() => id); }
+// 카드 하나만 따로 떼어 인쇄 (나머지 화면은 안 나감)
+function printBox(html, tag) {
+  const old = $('#printbox'); if (old) old.remove();
+  const box = document.createElement('div'); box.id = 'printbox'; box.className = 'col'; box.innerHTML = html; document.body.appendChild(box); document.body.dataset.print = tag;
+  const end = () => { delete document.body.dataset.print; box.remove(); window.removeEventListener('afterprint', end); }; window.addEventListener('afterprint', end); window.print(); setTimeout(end, 1500);
+}
 async function copy(t) {
   try { await navigator.clipboard.writeText(t); toast('복사했어요'); }
   catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('복사했어요'); } catch (e2) { toast('복사하지 못했어요'); } ta.remove(); }
@@ -2075,7 +2210,10 @@ document.addEventListener('click', async e => {
   if (a === 'nxEdit') { S.nxEdit = D.v; S.nxDraft = null; render(); return window.scrollTo(0, 0); }
   if (a === 'nxRes') return nxLoad(D.v);
   if (a === 'nxRvDays' || a === 'nxRvBy' || a === 'nxRvEx') { const s = S.students[S.sel]; if (!s) return; const o = nxRvSt(s); if (a === 'nxRvDays') { o.days = +D.v || 0; o.off = []; } else if (a === 'nxRvBy') o.by = D.v === '시험' ? '시험' : '유형'; else o.off = o.off.includes(D.v) ? o.off.filter(x => x !== D.v) : [...o.off, D.v]; return render(); }
-  if (a === 'nxRvPrint') { const src = $('#nxrv'); if (!src) return; const box = document.createElement('div'); box.id = 'printbox'; box.className = 'col'; box.innerHTML = src.innerHTML; document.body.appendChild(box); document.body.dataset.print = 'nxrv'; const end = () => { delete document.body.dataset.print; box.remove(); window.removeEventListener('afterprint', end); }; window.addEventListener('afterprint', end); window.print(); return setTimeout(end, 1500); } // 이 카드만 따로 떼어 인쇄 (나머지 화면은 안 나감)
+  if (a === 'rptK') { const s = S.students[S.sel]; if (!s || !RPT_K.includes(D.v)) return; const o = rptSt(s); o.k = D.v; S.rptD = {}; if (D.v === '직접' && !o.from) { o.to = today(); o.from = shift(today(), -29); } return render(); }
+  if (a === 'rptReset') { const v = S.rptView; if (v && S.rpt) delete S.rpt.ed[v.r.key]; return render(); }
+  if (a === 'rptCopy' || a === 'rptPrint') { const v = S.rptView, s = v && S.students[v.sid]; if (!s || s.id !== S.sel) return; if (a === 'rptCopy') return copy(rptMsg(s, v.r, v.rows, rptText(s, v.r, v.c, v.p))); return printBox(rptPrintHtml(s, v), 'rpt'); }
+  if (a === 'nxRvPrint') { const src = $('#nxrv'); if (!src) return; return printBox(src.innerHTML, 'nxrv'); } // 이 카드만 따로 떼어 인쇄 (나머지 화면은 안 나감)
   if (a === 'nxOpen') { const x = S.nexam[D.v]; if (!x) return; return save(() => st.merge(`${B}/nexam/${x.id}`, { open: !x.open }), x.open ? '닫았어요 · 학생 링크에서 빠져요' : '열었어요 · 대상 학생 링크에 나와요').then(ok => ok && setTimeout(() => syncShare(nxTargets(x).map(y => y.id)), 300)); }
   if (a === 'nxSave') {
     const f = S.nxDraft || {}, acad = f.kind === '학원', P = parseItems(f.items), school = acad ? '' : (f.school || '').trim(), grade = acad ? '' : (f.grade || '').trim(), title = (f.title || '').trim(), to = acad ? (f.to || '').trim() : '';
@@ -2242,6 +2380,7 @@ async function punch(s) {
 
 document.addEventListener('change', e => {
   const t = e.target, D = t.dataset;
+  if (D.rpt === 'from' || D.rpt === 'to') { if (!S.rpt || S.rpt.sid !== S.sel) return; S.rpt[D.rpt] = isDate(t.value) ? t.value : ''; S.rptD = {}; return render(); }
   if (t.id === 'attDate') { S.date = t.value || today(); watchDay(); return render(); }
   if (D.why !== undefined && t.matches('[data-why]')) { const sid = D.why, d = S.date, v = t.value; if (v && !ABS_WHY.includes(v) && v !== '자동') return; if (((S.att[d] || {}).marks || {})[sid] !== '결석') return; return save(() => st.merge(`${B}/att/${d}`, { d, why: { [sid]: v || DEL } }), '사유를 적었어요').then(() => setTimeout(() => syncShare([sid]), 300)); }
   if (D.hwc) { const i = D.hwc.indexOf('|'), sid = D.hwc.slice(0, i), k = D.hwc.slice(i + 1), s = S.students[sid]; if (!s || !s.hwk || !/^\d{4}-\d{2}-\d{2}\|[wsncp]$/.test(k)) return; const h = hwPin(s, JSON.parse(JSON.stringify(s.hwk))); h.checks = { ...(h.checks || {}) }; if (t.checked) h.checks[k] = true; else delete h.checks[k]; return hwSave(sid, h); }
@@ -2327,7 +2466,7 @@ document.addEventListener('change', e => {
     return save(() => st.merge(B, { [D.metat]: v }), '저장했어요').then(ok => { if (ok && D.metat === 'winterPlan') setTimeout(() => syncShare(live().filter(x => nxOpen(x).length).map(x => x.id)), 300); });
   }
 });
-document.addEventListener('input', e => { const L = e.target.dataset && e.target.dataset.lt; if (L && S.ltDraft) { const r = S.ltDraft, v = e.target.value; if (L.startsWith('sc|')) { const [, n, i] = L.split('|'); r.sc = r.sc || {}; const o = r.sc[n] || ['', 100]; o[+i] = v; r.sc[n] = o; } else if (['name', 'd', 'school', 'grade', 'syn', 'voc', 'inq'].includes(L)) r[L] = v; else if (L === 'memo') { r.memo = v; r.memoEdit = true; } ltRefresh(); return; } if (e.target.dataset && e.target.dataset.nx) { (S.nxDraft || (S.nxDraft = {}))[e.target.dataset.nx] = e.target.value; if (e.target.dataset.nx === 'items') { const p = $('#nxPrev'); if (p) p.innerHTML = nxPrev(parseItems(e.target.value)); } return; } if (e.target.id === 'q') { S.q = e.target.value; clearTimeout(S.qt); S.qt = setTimeout(() => { const pos = e.target.selectionStart; draw(); const q = $('#q'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } }, 150); } });
+document.addEventListener('input', e => { if (e.target.dataset && ['good', 'fix', 'memo'].includes(e.target.dataset.rpt)) { const v = S.rptView; if (v && S.rpt && S.rpt.sid === v.sid) { const n = !S.rpt.ed[v.r.key]; (S.rpt.ed[v.r.key] || (S.rpt.ed[v.r.key] = {}))[e.target.dataset.rpt] = e.target.value; if (n) render(); } return; } const L = e.target.dataset && e.target.dataset.lt; if (L && S.ltDraft) { const r = S.ltDraft, v = e.target.value; if (L.startsWith('sc|')) { const [, n, i] = L.split('|'); r.sc = r.sc || {}; const o = r.sc[n] || ['', 100]; o[+i] = v; r.sc[n] = o; } else if (['name', 'd', 'school', 'grade', 'syn', 'voc', 'inq'].includes(L)) r[L] = v; else if (L === 'memo') { r.memo = v; r.memoEdit = true; } ltRefresh(); return; } if (e.target.dataset && e.target.dataset.nx) { (S.nxDraft || (S.nxDraft = {}))[e.target.dataset.nx] = e.target.value; if (e.target.dataset.nx === 'items') { const p = $('#nxPrev'); if (p) p.innerHTML = nxPrev(parseItems(e.target.value)); } return; } if (e.target.id === 'q') { S.q = e.target.value; clearTimeout(S.qt); S.qt = setTimeout(() => { const pos = e.target.selectionStart; draw(); const q = $('#q'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } }, 150); } });
 document.addEventListener('submit', e => {
   if (e.target.id === 'talkForm') {
     e.preventDefault(); const text = fv('tkText'), sel = S.talkSel || ''; if (!text) return;
@@ -2385,25 +2524,33 @@ const isEmpty = v => v === undefined || v === null || v === '' || (Array.isArray
 const fillOnly = (cur, f) => { const o = {}; for (const [k, v] of Object.entries(f || {})) if (isEmpty(cur[k]) && !isEmpty(v)) o[k] = v; return o; };
 
 /* PRD108 ① 단어 앱 명단(이름 · 학교 · 학년 · 전화번호 · 코드 · 상태) → 재원생 카드에 ecode · ephone · 파일은 저장하지 않음 */
-function csvRows(t) { const out = []; let row = [], cur = '', q = false; t = t.replace(/^\uFEFF/, ''); for (let i = 0; i < t.length; i++) { const c = t[i]; if (q) { if (c === '"' && t[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; } else if (c === '"') q = true; else if (c === ',') { row.push(cur); cur = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(cur); cur = ''; if (row.some(x => x.trim())) out.push(row); row = []; } else cur += c; } row.push(cur); if (row.some(x => x.trim())) out.push(row); return out; }
+function csvRows(t) { const out = []; let row = [], cur = '', q = false; t = t.replace(/^\uFEFF/, ''); const sep = /^[^\n]*;/.test(t) && !/^[^\n]*,/.test(t) ? ';' : ','; /* 엑셀 지역 설정 세미콜론 (레드팀 12-13) */ for (let i = 0; i < t.length; i++) { const c = t[i]; if (q) { if (c === '"' && t[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; } else if (c === '"') q = true; else if (c === sep) { row.push(cur); cur = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(cur); cur = ''; if (row.some(x => x.trim())) out.push(row); row = []; } else cur += c; } row.push(cur); if (row.some(x => x.trim())) out.push(row); return out; }
 const nmKey = v => String(v || '').replace(/\s+/g, '').replace(/[A-Za-z0-9]+$/, '');
+const ePhone = v => { const d = phoneKey(v); return /^1\d{9}$/.test(d) ? '0' + d : d; }; /* 엑셀이 앞의 0을 지운 번호 (레드팀 12-13) */
 function codeMatch(txt) {
-  const R = csvRows(txt), h = (R.shift() || []).map(x => x.trim()), ix = k => h.indexOf(k);
+  const R = csvRows(txt), h = (R.shift() || []).map(x => x.trim().replace(/^"|"$/g, '')), ix = k => h.indexOf(k);
   if ([ '이름', '전화번호', '코드' ].some(k => ix(k) < 0)) return null;
-  const L = live(), M = [], pick = [], none = [], skip = [];
-  for (const r of R) {
-    const name = (r[ix('이름')] || '').trim(), phone = phoneKey(r[ix('전화번호')]), code = (r[ix('코드')] || '').replace(/\s+/g, '').toUpperCase(), stt = ix('상태') >= 0 ? (r[ix('상태')] || '').trim() : '사용', sch = ix('학교') >= 0 ? (r[ix('학교')] || '').trim() : '';
+  const L = live(), M = [], pick = [], none = [], skip = [], nP = [];
+  const rows = R.map(r => ({ name: (r[ix('이름')] || '').trim(), phone: ePhone(r[ix('전화번호')]), code: (r[ix('코드')] || '').replace(/\s+/g, '').toUpperCase(), stt: ix('상태') >= 0 ? (r[ix('상태')] || '').trim() : '사용', sch: ix('학교') >= 0 ? (r[ix('학교')] || '').trim() : '' }));
+  const cN = {}; rows.forEach(x => { if (x.stt === '사용' && x.code) cN[x.code] = (cN[x.code] || 0) + 1; });
+  for (const x of rows) {
+    const { name, phone, code } = x;
     if (!name || !/^[A-Z0-9]{4,8}$/.test(code)) { skip.push({ name: name || '(빈 이름)', why: '코드 모양 다름' }); continue; }
-    if (stt !== '사용' || sch === '강사') { skip.push({ name, why: stt !== '사용' ? stt : '강사' }); continue; }
-    const c = L.filter(s => nmKey(s.name) === nmKey(name)), byPh = c.filter(s => phone.length >= 9 && (phoneKey(s.parentPhone) === phone || phoneKey(s.ephone) === phone));
-    const row = { name, phone, code };
-    if (c.length === 1 && nmKey(name) === String(name).replace(/\s+/g, '')) M.push(Object.assign(row, { id: c[0].id }));
-    else if (byPh.length === 1) M.push(Object.assign(row, { id: byPh[0].id }));
+    if (x.stt !== '사용' || x.sch === '강사') { skip.push({ name, why: x.stt !== '사용' ? x.stt : '강사' }); continue; }
+    if (cN[code] > 1) { skip.push({ name, why: '같은 코드가 두 줄' }); continue; }
+    const c = L.filter(s => nmKey(s.name) === nmKey(name)), phOk = s => phone.length >= 9 && (ePhone(s.parentPhone) === phone || ePhone(s.ephone) === phone);
+    const byPh = c.filter(phOk), row = { name, phone, code };
+    if (phone.length < 9) nP.push(name);
+    if (byPh.length === 1) M.push(Object.assign(row, { id: byPh[0].id }));
+    else if (c.length === 1 && nmKey(name) === String(name).replace(/\s+/g, '')) M.push(Object.assign(row, { id: c[0].id })); /* 단어 앱 번호는 학생 폰일 때가 많아 이름 하나면 짝 · 한 학생에 두 줄이 걸리면 아래에서 직접 고르기로 */
     else if (c.length) pick.push(Object.assign(row, { cand: c.map(s => s.id) }));
     else none.push(row);
   }
+  const cnt = {}; M.forEach(x => { cnt[x.id] = (cnt[x.id] || 0) + 1; });
+  for (let i = M.length - 1; i >= 0; i--) if (cnt[M[i].id] > 1) { const x = M.splice(i, 1)[0]; pick.push(Object.assign(x, { cand: L.filter(s => nmKey(s.name) === nmKey(x.name)).map(s => s.id) })); } /* 한 학생에 두 줄 → 직접 고르기 */
+  const taken = []; for (let i = M.length - 1; i >= 0; i--) { const o = Object.values(S.students).find(s => s.id !== M[i].id && s.ecode === M[i].code); if (o) { taken.push(M[i].name + '(' + o.name + ' 코드)'); M.splice(i, 1); } }
   const used = new Set(M.map(x => x.id));
-  return { M, pick, none, skip, only: L.filter(s => !used.has(s.id) && !s.ecode && !pick.some(p => p.cand.includes(s.id))).map(s => s.id) };
+  return { M, pick, none, skip, taken, nP, only: L.filter(s => !used.has(s.id) && !s.ecode && !pick.some(p => p.cand.includes(s.id))).map(s => s.id) };
 }
 function importCodes(txt, msg) {
   const r = codeMatch(txt); msg.textContent = '';
@@ -2414,6 +2561,8 @@ function importCodes(txt, msg) {
     <li>짝 찾음 <b>${r.M.length}명</b>${same ? ` · 그대로 ${same}` : ''}${chg ? ` · <b>코드 바뀜 ${chg}</b>` : ''}</li>
     ${r.pick.length ? `<li>직접 고르기 <b>${r.pick.length}명</b> — 같은 이름이 둘 이상이에요</li>` : ''}
     ${r.none.length ? `<li>운영 도구에 없음 ${r.none.length}명 — ${r.none.map(x => esc(x.name)).join(' · ')}</li>` : ''}
+    ${r.taken.length ? `<li><b>다른 학생이 쓰는 코드 ${r.taken.length}명</b> — ${r.taken.map(esc).join(' · ')} · 단어 앱에서 코드를 확인해 주세요</li>` : ''}
+    ${r.nP.length ? `<li>전화번호 없음 ${r.nP.length}명 — ${r.nP.map(esc).join(' · ')} · 코드만 넣어요 · PLAN·T 계정은 번호가 있어야 만들어져요</li>` : ''}
     ${r.skip.length ? `<li class="small">건너뜀 ${r.skip.length} — ${r.skip.map(x => esc(x.name) + '(' + esc(x.why) + ')').join(' · ')}</li>` : ''}
     ${r.only.length ? `<li class="small">운영 도구에만 있는 재원생 ${r.only.length}명 — ${r.only.map(id => esc(S.students[id].name)).join(' · ')}</li>` : ''}
     <li class="small">이 파일은 저장하지 않아요 · 학생 카드에 코드와 단어 앱 번호만 넣어요 · 학부모 링크에는 안 보여요</li></ul>
@@ -2423,7 +2572,7 @@ function importCodes(txt, msg) {
       const W = r.M.slice(); document.querySelectorAll('#dlg [data-pick]').forEach(el => { const x = r.pick[+el.dataset.pick]; if (el.value && x) W.push(Object.assign({}, x, { id: el.value })); });
       const seen = new Map(); for (const x of W) seen.set(x.id, (seen.get(x.id) || 0) + 1);
       const dup = [...seen].filter(([, n]) => n > 1).map(([id]) => S.students[id].name); if (dup.length) return toast(`한 학생에게 코드 두 개 · ${dup.join(' · ')} · 다시 골라 주세요`);
-      const ops = W.filter(x => S.students[x.id].ecode !== x.code || phoneKey(S.students[x.id].ephone) !== x.phone).map(x => ({ path: `${B}/students/${x.id}`, data: { ecode: x.code, ephone: x.phone }, merge: true }));
+      const ops = W.filter(x => S.students[x.id].ecode !== x.code || (x.phone.length >= 9 && phoneKey(S.students[x.id].ephone) !== x.phone)).map(x => ({ path: `${B}/students/${x.id}`, data: x.phone.length >= 9 ? { ecode: x.code, ephone: x.phone } : { ecode: x.code }, merge: true })); /* 빈 번호로 덮어쓰지 않음 */
       $('#dlg').close(); if (!ops.length) { msg.textContent = '바뀐 것이 없어요 · 이미 다 들어와 있어요'; return; }
       try { msg.textContent = `${ops.length}명 쓰는 중…`; await st.batch(ops); msg.textContent = `단어 앱 코드 넣음 · ${ops.length}명`; toast('단어 앱 코드 넣기 끝'); }
       catch (e) { console.error(e); msg.textContent = '쓰지 못했어요 · ' + (e.code || e.message || ''); }
@@ -2431,8 +2580,11 @@ function importCodes(txt, msg) {
 }
 async function importFile(f) {
   const msg = { set textContent(t) { S.importMsg = t; const el = $('#importMsg'); if (el) el.textContent = t; } }; msg.textContent = '읽는 중…';
-  const txt = await f.text();
-  if (/^\uFEFF?"?이름"?,/.test(txt)) return importCodes(txt, msg); /* 단어 앱 「학생 코드 관리」 내려받기 (PRD108) */
+  let txt = await f.text();
+  const head = txt.replace(/^\uFEFF/, '').split(/\r?\n/)[0] || '';
+  if (/\.csv$/i.test(f.name || '') || (/이름/.test(head) && /코드/.test(head))) { /* 단어 앱 명단 · 열 순서 · 엑셀 저장(euc-kr) 상관없이 (레드팀 12-13) */
+    if (txt.includes('\uFFFD')) { try { txt = new TextDecoder('euc-kr').decode(await f.arrayBuffer()); } catch (e) { } }
+    return importCodes(txt, msg); } /* 단어 앱 「학생 코드 관리」 내려받기 (PRD108) */
   let J; try { J = JSON.parse(txt); } catch (e) { msg.textContent = 'JSON 파일이 아니에요'; return; }
   if (J && J.backup) return restoreFile(J, msg);
   if (J.patch && J.patch.students) {

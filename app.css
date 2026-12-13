@@ -392,7 +392,15 @@ button.pill{border:0;font:inherit;font-size:12px;font-weight:700;cursor:pointer;
   #printbox .noprint{display:none !important}
   #printbox .print-only{display:block}
   #printbox .rvi{break-inside:avoid}
+  #printbox .rptg{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #printbox .rptg > div,#printbox .brief{break-inside:avoid}
 }
+/* 상담 리포트 한 장 (학생 카드 · 인쇄) */
+.rptg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rptg > div{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);min-width:0}
+.rptg b{font-size:20px;line-height:1.3}.rptg b.none{font-size:14px;font-weight:600;color:var(--mute)}
+.rptg .rd{font-size:12.5px;font-weight:600;color:var(--sub)}.rptg .rd.up{color:var(--grn)}.rptg .rd.dn{color:var(--red)}
+@media(max-width:700px){.rptg{grid-template-columns:repeat(2,minmax(0,1fr))}.rptg b{font-size:17px}}
 /* 방학 완주 계획 (wplan.js · 운영 도구 · 학부모 링크) */
 .wplan .wpks{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .wplan .wpk{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
