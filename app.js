@@ -1,10 +1,10 @@
 // 영어발전소 운영 — 문의 · 학생 · 출결 · 수업일지 · 수강료 · 퇴원 · 시험 일정을 한 곳에서
-import { openStore, DEL, OWNER } from './store.js?v=1213b';
-import { parseItems, analyze, analysisHtml, review, reviewHtml } from './naesin.js?v=1213b';
-import { monthCal, weekGrid } from './cal.js?v=1213b';
-import { WD as HWD, SET0 as HW_SET0, CLS0 as HW_CLS0, LEVELS as HW_LV, classes as hwClasses, plan as hwPlan, text as hwText, tally as hwTally, close as hwClose, undo as hwUndo, ymd as hwYmd, result as hwResult, resnap as hwResnap } from './hw.js?v=1213b';
-import { BOOKS0, MONTHS0, books as wpBooks, months as wpMonths, calc as wpCalc, html as wpHtml, wkLabel as wpWk, md as wpMd } from './wplan.js?v=1213b';
-import { LT_G, LT_LV, ltCalc, ltPick, ltComment, ltSms, ltDraw, ltParts } from './lt.js?v=1213b';
+import { openStore, DEL, OWNER } from './store.js?v=1215a';
+import { parseItems, analyze, analysisHtml, review, reviewHtml } from './naesin.js?v=1215a';
+import { monthCal, weekGrid } from './cal.js?v=1215a';
+import { WD as HWD, SET0 as HW_SET0, CLS0 as HW_CLS0, LEVELS as HW_LV, classes as hwClasses, plan as hwPlan, text as hwText, tally as hwTally, close as hwClose, undo as hwUndo, ymd as hwYmd, result as hwResult, resnap as hwResnap } from './hw.js?v=1215a';
+import { BOOKS0, MONTHS0, books as wpBooks, months as wpMonths, calc as wpCalc, html as wpHtml, wkLabel as wpWk, md as wpMd } from './wplan.js?v=1215a';
+import { LT_G, LT_LV, ltCalc, ltPick, ltComment, ltSms, ltDraw, ltParts } from './lt.js?v=1215a';
 
 const B = 'crm/yb';
 const PLANT = 'https://yeongbal-plant.github.io/plant/';
@@ -244,6 +244,16 @@ function rtMsg(s, x) {
 }
 // 학원 이름 — 설정 「학원 이름」 · 문자 문구 · 레벨테스트 결과표 · 명세서 머리에 들어감 (12-05 · 2호점 · 판매용 1단계)
 const ORG = () => ((S.meta && S.meta.orgName) || '영어발전소').trim();
+/* 학부모 알림톡 (PRD111) · 보내기는 서버 기능 · 여기서는 켜기 · 채널 · 템플릿 · 보낸 기록만 · 열쇠(API 키)는 여기 넣지 않음 */
+const NTF_KINDS = [['in', '등원', '[#{학원}] #{학생} 학생이 #{시각}에 등원해 공부를 시작했어요.'], ['out', '하원', '[#{학원}] #{학생} 학생이 #{시각}에 하원했어요. 오늘 공부 시간은 #{공부시간}이에요.'], ['late', '타학원 늦음', '[#{학원}] #{학생} 학생이 #{다녀온곳}에서 돌아올 시각(#{예정})이 지났어요. 확인 부탁드려요.'], ['absent', '미등원', '[#{학원}] #{학생} 학생이 예정 시각(#{예정})이 지났는데 아직 등원하지 않았어요.'], ['report', '주간 리포트', '[#{학원}] #{학생} 학생의 #{기간} 학습 리포트예요. #{링크}']];
+function ntfSection(m) { if (!isAdmin()) return ''; const c = m.notifyCfg || {}; const k = c.kinds || {}, tp = c.tpl || {}; const L = Object.entries(S.notify || {}).map(([id, v]) => Object.assign({ id }, v)).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 30);
+  const stN = st => st === 'sent' ? '보냄' : st === 'fail' ? '실패' : st === 'skip' ? '안 보냄' : '보내는 중'; const nm = id => (S.students[id] || {}).name || '—';
+  const on = live().filter(x => x.notify).length;
+  return `<section class="card col"><h2>학부모 알림톡</h2><p class="note">PLAN·T 윈터 자리표에서 공부 시작 · 퇴실 · 타학원 늦음 · 미등원이 생기면 서버가 카카오 알림톡으로 보내요 · 카톡이 없는 보호자는 같은 문구로 문자 · 같은 학생 같은 날 같은 종류는 한 번만 · 학생 카드에서 켠 학생만 (지금 ${on}명) · 건당 약 13원(솔라피 기준 · 부가세 별도)</p>
+    <label class="f" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-ntf="on" ${c.on ? 'checked' : ''}> 알림톡 보내기 켜기</label>
+    <div class="grid g3"><label class="f">카카오 채널 ID (솔라피 pfId)<input type="text" data-ntf="pfId" value="${esc(c.pfId || '')}" placeholder="KA01PF…"></label><label class="f">발신번호 (솔라피에 등록한 학원 번호)<input type="text" data-ntf="from" value="${esc(c.from || '')}" placeholder="0321234567"></label></div>
+    <div class="scroll"><table><thead><tr><th>알림</th><th>보내기</th><th>템플릿 ID (카카오 승인 뒤)</th><th>카카오에 등록할 문구</th></tr></thead><tbody>${NTF_KINDS.map(([id, n, tx]) => `<tr><td><b>${n}</b></td><td><input type="checkbox" data-ntf="kinds.${id}" ${k[id] ? 'checked' : ''} aria-label="${n} 보내기"></td><td><input type="text" data-ntf="tpl.${id}" value="${esc(tp[id] || '')}" placeholder="KA01TP…" style="min-width:150px"></td><td class="small">${esc(tx)}</td></tr>`).join('')}</tbody></table></div>
+    <h3 style="margin:6px 0 0">보낸 기록 (최근 30건)</h3>${L.length ? `<div class="scroll"><table><thead><tr><th>날짜</th><th>학생</th><th>알림</th><th>결과</th><th>이유</th></tr></thead><tbody>${L.map(x => `<tr><td>${esc(x.d || '')}</td><td>${esc(nm(x.cid))}</td><td>${esc((NTF_KINDS.find(z => z[0] === x.kind) || [, x.kind])[1])}</td><td><b>${stN(x.st)}</b>${x.to4 ? ` · ${esc(x.to4)}` : ''}</td><td class="small">${esc(x.why || '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="note">아직 보낸 알림이 없어요</p>'}</section>`; }
 const tpl = (k, v = {}) => String(((S.meta && S.meta.tpl) || {})[k] || TPL0[k].d).replace(/\{([^}]+)\}/g, (m, x) => (x === '학원' ? v[x] ?? ORG() : v[x]) ?? '');
 const SRC_BASE = ['친구/지인소개', '맘카페', '블로그', '인스타그램', '네이버 검색', '설명회', 'PLAN·T 무료판', '워크인', '가족 추가 등록', '퇴원후 재등록', '전단 · 현수막', '기타'];
 const VIA = ['', '전화', '문자 · 카톡', '네이버 플레이스', '방문', '설명회 QR', 'PLAN·T 신청'];
@@ -1094,7 +1104,7 @@ VIEWS.student = () => {
     </div>
     <div class="col">
       ${(() => { const L = ltOf(s.id); if (!L.length && !can('lt')) return ''; const cfg = ltCfg(); return `<section class="card col"><div class="row between"><h2>레벨테스트 <span class="small">${L.length}번</span></h2>${can('lt') ? `<button class="btn sm" data-act="ltStu" data-v="${s.id}">${L.length ? '재시험 입력' : '입력'}</button>` : ''}</div>${L.length ? `<div class="list">${L.slice(0, 4).map((x, i) => { const c = ltCalc(x, cfg), nx = L[i + 1], pc = nx && nx.lv === x.lv ? ltCalc(nx, cfg) : null; return `<div class="click" data-act="${can('lt') ? 'ltOpen' : ''}" data-v="${esc(x.id)}"><span><b>${md(x.d)}</b> <span class="small">${LT_LV[x.lv] ? LT_LV[x.lv].t : ''} · 강점 ${c.strong.map(y => y.n).join(',') || '-'} · 보완 ${c.weak.map(y => y.n).join(',') || '-'}</span></span><span class="row"><b>${c.pct == null ? '-' : Math.round(c.pct) + '%'}</b>${pc && pc.pct != null && c.pct != null ? `<span class="small" style="color:${c.pct >= pc.pct ? 'var(--grn)' : 'var(--red)'}">${c.pct >= pc.pct ? '▲' : '▼'}${Math.abs(Math.round(c.pct - pc.pct))}</span>` : ''}</span></div>`; }).join('')}</div>` : '<p class="small">아직 기록이 없어요</p>'}</section>`; })()}
-      <section class="card col"><h2>연락</h2><div class="list"><div><span>보호자</span><span class="row"><b>${esc(s.parentPhone || '-')}</b>${s.parentPhone ? `<button class="btn sm" data-copy="${esc(s.parentPhone)}">복사</button>` : ''}</span></div>${s.src ? `<div><span>들어온 경로</span><b>${esc(s.src)}</b></div>` : ''}${s.joined ? `<div><span>등록일</span><b>${esc(s.joined)}</b></div>` : ''}</div></section>
+      <section class="card col"><h2>연락</h2><div class="list"><div><span>보호자</span><span class="row"><b>${esc(s.parentPhone || '-')}</b>${s.parentPhone ? `<button class="btn sm" data-copy="${esc(s.parentPhone)}">복사</button>` : ''}</span></div><div><span>학부모 알림톡</span><label class="row" style="gap:6px"><input type="checkbox" data-ntfs="${esc(s.id)}" ${s.notify ? 'checked' : ''} ${isAdmin() ? '' : 'disabled'}><b>${s.notify ? '받음' : '안 받음'}</b><span class="small">보호자 동의를 받은 뒤 켜요</span></label></div>${s.src ? `<div><span>들어온 경로</span><b>${esc(s.src)}</b></div>` : ''}${s.joined ? `<div><span>등록일</span><b>${esc(s.joined)}</b></div>` : ''}</div></section>
       ${isAdmin() ? '' : '<!--'}<section class="card col"><h2>${ymLabel(S.month)} 수강료</h2>${b ? `<div class="list"><div><span>${esc(b.sessions)}회 × ${won(b.base / 8)}${b.disc ? ' − ' + won(b.disc) : ''}${bookSum(b.books) ? ' + 교재비 ' + won(bookSum(b.books)) : ''}</span><b>${won(b.total)}원</b></div><div><span>상태</span>${payPill(b)}</div>${b.note ? `<div><span class="small">${esc(b.note)}</span></div>` : ''}</div><button class="btn sm" data-copy-bill="${s.id}" style="align-self:flex-start">수강료 안내 문구 복사</button>` : '<p class="empty">이번 달 청구가 없어요</p>'}</section>${isAdmin() ? '' : '-->'}
       ${(() => {
         const R = rtOf(s.id).slice(0, 4), rep = rtRepeat(s.id); if (!R.length) return '';
@@ -1682,6 +1692,7 @@ VIEWS.settings = () => {
     <label class="f">계좌 안내<input type="text" data-metat="bankInfo" value="${esc(m.bankInfo || '')}" placeholder="은행 · 계좌번호 · 예금주"></label>
     <label class="f">공휴일 (YYYY-MM-DD 쉼표로)<input type="text" data-meta="holidays" value="${esc((m.holidays || []).join(', '))}"></label>
   </div></section>
+  ${ntfSection(m)}
   <section class="card col"><h2>벌점</h2><p class="note">출결 · 숙제 · 정규 TEST에서 자동으로 쌓임 · 한 달 단위 · 0점으로 두면 세지 않음</p><div class="grid g3">
     ${[['지각', '지각'], ['결석', '결석'], ['숙제미완', '숙제 미완'], ['재시험', 'TEST 재시험'], ['yellow', '옐로카드 (한 달 합계)'], ['red', '레드카드 (한 달 합계)']].map(([k, l]) => `<label class="f">${l}<input type="number" min="0" data-meta="pen.${k}" value="${esc(pen()[k])}"></label>`).join('')}
     <label class="f">진도 기준 (한 주 1명 평균 강 수)<input type="number" min="0" data-meta="lecGoal" value="${esc((m.lecGoal ?? 3))}"></label></div></section>
@@ -2450,6 +2461,11 @@ document.addEventListener('change', e => {
     S.nxmOpen = true;
     return save(() => st.merge(`${B}/nexam/${eid}`, { marks: { [sid]: { wrong: w, at: Date.now(), by: by() } } }), `${S.students[sid].name} · 틀림 ${w.length}개`).then(ok => { if (ok) { nxLoad(eid); setTimeout(() => syncShare([sid]), 300); } });
   }
+  if (D.ntfs) { if (!isAdmin()) return toast('운영진 계정만 바꿀 수 있어요'); const sid = D.ntfs; return save(() => st.merge(`${B}/students/${sid}`, { notify: !!t.checked }), t.checked ? '학부모 알림톡을 켰어요' : '학부모 알림톡을 껐어요'); }
+  if (D.ntf) { const k = D.ntf; let v = t.type === 'checkbox' ? !!t.checked : t.value.trim();
+    if (k === 'from' && v && !/^0\d{8,10}$/.test(String(v).replace(/\D/g, ''))) { t.value = ((S.meta || {}).notifyCfg || {}).from || ''; return toast('발신번호는 솔라피에 등록한 학원 번호(숫자)예요'); }
+    const o = {}; let cur = o; const parts = k.split('.'); parts.slice(0, -1).forEach(p => { cur = cur[p] = {}; }); cur[parts[parts.length - 1]] = v;
+    return save(() => st.merge(B, { notifyCfg: o }), '저장했어요'); }
   if (D.metat) {
     const v = t.value.trim();
     if (D.metat === 'winterPlan' && v.length > 600) { t.value = v.slice(0, 600); return toast('겨울방학 문구는 600자까지예요'); }
@@ -2489,7 +2505,7 @@ document.addEventListener('submit', e => {
 
 // ---------- 백업 · 되돌리기 · 가져오기 ----------
 // 무료 요금제라 자동 백업이 없음 — 원장 화면에서 전체를 파일로 받고, 그 파일로 되돌림
-const BK_COLS = ['students', 'events', 'inq', 'att', 'journal', 'bills', 'tests', 'todos', 'nexam', 'contents', 'staff', 'staffPay', 'payroll', 'payslips', 'work', 'logins', 'inbox', 'talkRead', 'share', 'room', 'books', 'lt', 'plant'];
+const BK_COLS = ['students', 'events', 'inq', 'att', 'journal', 'bills', 'tests', 'todos', 'nexam', 'contents', 'staff', 'staffPay', 'payroll', 'payslips', 'work', 'logins', 'inbox', 'talkRead', 'share', 'room', 'books', 'lt', 'plant', 'notify'];
 const BK_SUB = { share: ['in', 'talk'], room: ['msgs'] };
 async function backupAll(say = () => { }) {
   const docs = {}, meta = await st.getDoc(B); if (meta) docs[B] = meta;
@@ -2572,6 +2588,8 @@ function importCodes(txt, msg) {
       const W = r.M.slice(); document.querySelectorAll('#dlg [data-pick]').forEach(el => { const x = r.pick[+el.dataset.pick]; if (el.value && x) W.push(Object.assign({}, x, { id: el.value })); });
       const seen = new Map(); for (const x of W) seen.set(x.id, (seen.get(x.id) || 0) + 1);
       const dup = [...seen].filter(([, n]) => n > 1).map(([id]) => S.students[id].name); if (dup.length) return toast(`한 학생에게 코드 두 개 · ${dup.join(' · ')} · 다시 골라 주세요`);
+      const cs = new Map(); for (const x of W) cs.set(x.code, (cs.get(x.code) || 0) + 1);
+      const tk = W.filter(x => cs.get(x.code) > 1 || Object.values(S.students).some(o => o.id !== x.id && o.ecode === x.code)).map(x => x.name); if (tk.length) return toast(`다른 학생과 겹치는 코드 · ${tk.join(' · ')} · 다시 골라 주세요`); /* 직접 고른 줄도 남의 코드 검사 (레드팀 12-14) */
       const ops = W.filter(x => S.students[x.id].ecode !== x.code || (x.phone.length >= 9 && phoneKey(S.students[x.id].ephone) !== x.phone)).map(x => ({ path: `${B}/students/${x.id}`, data: x.phone.length >= 9 ? { ecode: x.code, ephone: x.phone } : { ecode: x.code }, merge: true })); /* 빈 번호로 덮어쓰지 않음 */
       $('#dlg').close(); if (!ops.length) { msg.textContent = '바뀐 것이 없어요 · 이미 다 들어와 있어요'; return; }
       try { msg.textContent = `${ops.length}명 쓰는 중…`; await st.batch(ops); msg.textContent = `단어 앱 코드 넣음 · ${ops.length}명`; toast('단어 앱 코드 넣기 끝'); }
@@ -2582,7 +2600,7 @@ async function importFile(f) {
   const msg = { set textContent(t) { S.importMsg = t; const el = $('#importMsg'); if (el) el.textContent = t; } }; msg.textContent = '읽는 중…';
   let txt = await f.text();
   const head = txt.replace(/^\uFEFF/, '').split(/\r?\n/)[0] || '';
-  if (/\.csv$/i.test(f.name || '') || (/이름/.test(head) && /코드/.test(head))) { /* 단어 앱 명단 · 열 순서 · 엑셀 저장(euc-kr) 상관없이 (레드팀 12-13) */
+  if (!/^\s*[{[]/.test(txt.replace(/^\uFEFF/, '')) && (/\.csv$/i.test(f.name || '') || (/이름/.test(head) && /코드/.test(head)))) { /* 한 줄짜리 백업 JSON을 명단으로 오인하지 않게 (레드팀 12-14) */ /* 단어 앱 명단 · 열 순서 · 엑셀 저장(euc-kr) 상관없이 (레드팀 12-13) */
     if (txt.includes('\uFFFD')) { try { txt = new TextDecoder('euc-kr').decode(await f.arrayBuffer()); } catch (e) { } }
     return importCodes(txt, msg); } /* 단어 앱 「학생 코드 관리」 내려받기 (PRD108) */
   let J; try { J = JSON.parse(txt); } catch (e) { msg.textContent = 'JSON 파일이 아니에요'; return; }
@@ -2689,6 +2707,7 @@ function startData() {
   unsub.push(st.watchCol(`${B}/events`, [['d', '>=', shift(today(), -60)]], docs => { S.evRecent = keep(docs).map(d => Object.assign({ id: d.id }, d.data)); render(); }, err));
   unsub.push(st.watchCol(`${B}/talkRead`, [], docs => { const o = {}; keep(docs).forEach(d => o[d.id] = d.data.at || 0); S.talkRead = o; render(); }, () => { }));
   unsub.push(st.watchCol(`${B}/inbox`, [], docs => { const o = {}; keep(docs).forEach(d => o[d.id] = d.data); S.inbox = o; render(); }, () => { }));
+  unsub.push(st.watchCol(`${B}/notify`, [], docs => { const o = {}; keep(docs).forEach(d => o[d.id] = d.data); S.notify = o; render(); }, () => { })); /* 학부모 알림톡 보낸 기록 (PRD111) */
   unsub.push(st.watchCol(`${B}/staff`, [], docs => { const o = {}; keep(docs).forEach(d => o[d.id] = d.data); S.staff = o; S.ready.staff = true; if (!S.teacherSet) { S.teacherSet = true; const me = meStaff(); if (me && me.role !== 'admin' && me.teacherName) S.teacher = me.teacherName; } render(); autoAbs(); }, err));
   unsub.push(st.watchCol(`${B}/work`, [['d', '>=', shift(today(), -100)]], docs => { const o = {}; keep(docs).forEach(d => o[d.id] = d.data); S.work = o; render(); }, err));
   unsub.push(st.watchCol(`${B}/payslips`, [['email', '==', S.user.email.toLowerCase()]], docs => { S.payslips = docs.map(d => d.data); render(); }, () => { }));
