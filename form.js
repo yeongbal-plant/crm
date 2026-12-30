@@ -1,10 +1,10 @@
 // 영어발전소 공개 화면 — 로그인 없이 여는 두 가지
 //  #q            상담 신청 (홈페이지 · 설명회 QR) → crm/yb/inbox 에 들어가고 운영 도구 「문의 · 상담」에 뜸
 //  #s/{링크번호}  학생 · 학부모 화면 → 숙제 · 출결 · 점수 · 시험 범위 · 내신 채점 · 영상(시청 기록) · 등록 정보 · 사진 올리기
-import { openStore } from './store.js?v=1215a';
-import { WHY_OBJ, WHY_SUB, analyze, analysisHtml, reviewHtml } from './naesin.js?v=1215a';
-import { monthCal, weekGrid } from './cal.js?v=1215a';
-import { books as wpBooks, html as wpHtml } from './wplan.js?v=1215a';
+import { openStore } from './store.js?v=1230a';
+import { WHY_OBJ, WHY_SUB, analyze, analysisHtml, reviewHtml } from './naesin.js?v=1230a';
+import { monthCal, weekGrid } from './cal.js?v=1230a';
+import { books as wpBooks, html as wpHtml } from './wplan.js?v=1230a';
 
 const B = 'crm/yb';
 const $ = s => document.querySelector(s);
@@ -89,6 +89,7 @@ async function studentPage(tok) {
       <div><span>벌점</span><b>${w.pen ? w.pen + '점' : '없음'}</b></div></div>
       ${(w.prog || []).filter(x => x.prog).length ? `<p class="small">배운 범위 · ${w.prog.filter(x => x.prog).map(x => `${md(x.d)} ${esc(x.prog)}`).join(' · ')}</p>` : ''}</div>`; };
     return `<section class="card col"><h2>주간 학습 리포트</h2>${wk(W[0])}${W[1] ? `<details><summary class="small" style="cursor:pointer">지난주 보기</summary><div style="margin-top:8px">${wk(W[1])}</div></details>` : ''}${s.penRule ? `<p class="small" style="color:var(--mute)">벌점 · ${esc(s.penRule)}</p>` : ''}</section>`; })() : ''}
+  ${s.talkHr ? '<section class="card col" id="tkhr"></section>' : ''}
   <section class="card col"><h2>톡 <span class="small">선생님께 바로 · 답장은 여기로 와요</span></h2>
     ${s.room ? `<div class="col" style="gap:6px"><b class="small">${esc(s.teacher || '')} 반 공지</b><div class="msgs" id="roomBox" style="max-height:220px"></div></div>` : ''}
     <div class="msgs" id="talkBox"></div>
@@ -127,7 +128,7 @@ async function studentPage(tok) {
     <label class="f">선생님께 하고 싶은 말<textarea id="rNote" maxlength="600"></textarea></label>
     <label class="ck"><input type="checkbox" id="rAgree" required>수업 · 상담에 쓰기 위해 위 정보를 학원에 주는 데 동의합니다 (만 14세 미만은 보호자가 체크)</label>
     <button class="btn dark" type="submit">보내기</button></form>`;
-  pages(s);
+  pages(s); talkHr(s);
   const hm = t => new Date(t + 9 * 3600e3).toISOString().slice(5, 16).replace('T', ' ').replace('-', '/');
   const draw = (el, L) => { const b = $(el); if (!b) return; b.innerHTML = L.length ? L.map(m => `<div class="bub ${m.from === 'p' ? 'me' : ''}">${esc(m.text)}<span class="small">${esc(m.by || '')} · ${hm(m.at || 0)}</span></div>`).join('') : '<p class="small">아직 글이 없어요</p>'; b.scrollTop = b.scrollHeight; };
   st.watchCol(`${B}/share/${tok}/talk`, [], docs => draw('#talkBox', docs.map(d => d.data).sort((a, b) => a.at - b.at)), () => { });
@@ -161,7 +162,7 @@ async function studentPage(tok) {
 // 학부모 링크를 여러 장으로 — 위 메뉴(홈 · 리포트 · 내신 · 연락 · 자료)로 넘김 · 고른 장은 이 기기에 기억
 const PG = [['home', '홈'], ['rep', '리포트'], ['nx', '내신'], ['talk', '연락'], ['more', '자료 · 정보']];
 const pgOf = el => { const h = (el.querySelector('h2') || {}).textContent || '', id = el.id || '';
-  if (id === 'wpl') return 'rep';
+  if (id === 'wpl') return 'rep'; if (id === 'tkhr') return 'talk';
   if (id === 'tdy' || id === 'wk1' || id === 'hwk' || id === 'ann' || /^최근 출결|^다가오는 시험/.test(h)) return 'home'; if (/^주간 학습 리포트|^숙제|^정규 TEST/.test(h)) return 'rep'; if (id === 'nx' || id === 'nxrv') return 'nx';
   if (/^톡|^요청/.test(h)) return 'talk'; return 'more'; };
 function pages(s) {
@@ -184,8 +185,21 @@ function wkCard(s) {
   return `<section class="card col" id="wk1"><div class="row between"><h2>${cur ? '이번 주' : '지난주'} 한눈에 <span class="small">${md(W.mon)} ~ ${md(W.sun)}${a.length ? ` · 출석 ${a.length - ab}/${a.length}` : ''}</span></h2><button type="button" class="btn sm" data-gopg="rep">리포트 전체</button></div>
     <div class="brief">${b.line ? `<b>${esc(b.line)}</b>` : ''}${b.good.length ? `<div><span class="label">잘한 점</span>${b.good.slice(0, 2).map(x => `<span class="bg">${esc(x)}</span>`).join('')}</div>` : ''}${b.next.length ? `<div><span class="label">다음 주 할 일</span><span class="bn"><i>1</i>${esc(b.next[0])}</span></div>` : ''}${b.memo.length ? `<div><span class="label">선생님 한마디</span><span>「${esc(b.memo[0][1])}」</span></div>` : ''}</div></section>`;
 }
-function tdyCard(s) {
-  const me = s.tdy && s.tdy.d === today() ? s.tdy : { cls: (s.days || []).includes(wdk(today())) };
+// 답장 시간 — 연락 장 맨 위 · 한국 시간 · 30초마다 다시 봄 · 설정이 비면 안 보임
+let tkT = 0;
+function talkHr(s) {
+  clearInterval(tkT); const h = s.talkHr, W = '월화수목금토일'; if (!h || !(h.days || []).length) return;
+  const at = t => { const [a, b] = t.split(':').map(Number); return `${a < 12 ? '오전' : a === 24 ? '밤' : '오후'} ${a > 12 ? a - 12 : a}시${b ? ` ${b}분` : ''}`; }, ix = h.days.map(d => W.indexOf(d));
+  const days = ix.length === 7 ? '매일' : ix.length > 2 && ix.every((x, i) => !i || x === ix[i - 1] + 1) ? `${h.days[0]} ~ ${h.days[ix.length - 1]}` : h.days.join(' · '), tel = String(h.tel || '').replace(/[^\d+]/g, '');
+  const show = () => { const el = $('#tkhr'); if (!el) return clearInterval(tkT);
+    const now = new Date(Date.now() + 9 * 3600e3).toISOString(), d = now.slice(0, 10), hm = now.slice(11, 16), off = (s.cal || []).some(e => e.kind === '휴원' && e.d <= d && (e.end || e.d) >= d), on = !off && h.days.includes(wdk(d)) && hm >= h.from && hm < h.to;
+    const x = `<div class="row between"><h2>답장 시간</h2><span class="pill ${on ? 'p-grn' : 'p-amb'}">${on ? '지금 답장 시간' : '답장 시간 아님'}</span></div><p><b>${esc(days)} ${at(h.from)} ~ ${at(h.to)}</b></p>${h.note ? `<p class="small">${esc(h.note)}</p>` : ''}${on ? '' : `<p>지금은 답장 시간이 아니에요 · 남겨 두시면 확인하고 연락드려요</p>${tel.length >= 8 ? `<p>급하면 학원으로 전화해 주세요 <a href="tel:${tel}"><b>${esc(h.tel)}</b></a></p>` : ''}`}`;
+    if (el.dataset.k !== x) { el.dataset.k = x; el.innerHTML = x; } };
+  show(); tkT = setInterval(show, 30e3);
+}
+function tdyCard(s0) {
+  const fix = (t, cls) => t && t.d === today() ? t : t && (t.pre || []).includes(today()) ? { d: today(), cls: true, mark: '결석' } : cls ? { cls } : null; // 미리 알린 결석은 그날 아직 다시 안 써진 링크에도
+  const s = { ...s0, sibs: (s0.sibs || []).map(x => ({ ...x, tdy: fix(x.tdy) })) }, me = fix(s.tdy, (s.days || []).includes(wdk(today()))) || {};
   const L = [[s.name, me], ...(s.sibs || []).map(x => [x.name, x.tdy])].filter(([, t]) => t && (t === me || t.d === today()) && (t.cls || t.in || t.mark));
   if (!L.length) return '';
   const row = ([n, t]) => t.mark === '결석' ? `<div><span>${esc(n)}</span><span class="pill p-red">결석</span></div>`
